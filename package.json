@@ -1,0 +1,58 @@
+{
+  "name": "ryadom-chat",
+  "version": "0.1.0",
+  "private": true,
+  "productName": "Kakashke Meet",
+  "description": "Настольный голосовой чат Kakashke Meet",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "44.13.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "build": {
+    "appId": "ru.ryadom.chat",
+    "productName": "Kakashke Meet",
+    "directories": {
+      "output": "dist-build"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+            "app.js",
+      "supabase-bundle.js",
+      "icon.png",
+      "icon.ico",
+      "icon.svg",
+      "sounds/**/*",
+      "desktop/**/*",
+      "manifest.webmanifest",
+      "sw.js"
+    ],
+    "artifactName": "Kakashke-Meet-Setup-${version}.${ext}",
+    "publish": [
+  {
+    "provider": "github",
+    "owner": "MZNYY",
+    "repo": "kakashke-meet"
+  }
+],
+    "win": {
+      "icon": "icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "electron-updater": "^6.8.11"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Kakashke Meet — чат для своих",
+  "short_name": "Kakashke Meet",
+  "description": "Комната для переписки и голосовых звонков с друзьями.",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101513",
+  "theme_color": "#101513",
+  "icons": [{"src":"/icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+}

@@ -1,0 +1,2177 @@
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    peopleCount: $('peopleCount'), peopleList: $('peopleList'),
+    myAvatar: $('myAvatar'), myName: $('myName'), myActivityLabel: $('myActivityLabel'),
+    profilePopoverBanner: $('profilePopoverBanner'), profilePopoverAvatar: $('profilePopoverAvatar'), profilePopoverName: $('profilePopoverName'), profilePopoverDescription: $('profilePopoverDescription'),
+    profileButton: $('profileButton'),
+    chatTitle: $('chatTitle'), roomSubtitle: $('roomSubtitle'), callButton: $('callButton'), messages: $('messages'),
+    welcomeCard: $('welcomeCard'), composerWrap: $('composerWrap'), messageInput: $('messageInput'), sendButton: $('sendButton'), attachButton: $('attachButton'),
+    friendCodeDisplay: $('friendCodeDisplay'), copyFriendCodeButton: $('copyFriendCodeButton'), friendCodeInput: $('friendCodeInput'), sendFriendRequestButton: $('sendFriendRequestButton'),
+    friendRequestsList: $('friendRequestsList'), sidebarListHeading: $('sidebarListHeading'), addFriendButton: $('addFriendButton'), navFriendsButton: $('navFriendsButton'), navMessagesButton: $('navMessagesButton'),
+    fileInput: $('fileInput'), incomingCall: $('incomingCall'), incomingName: $('incomingName'), incomingAvatar: $('incomingAvatar'),
+    acceptCall: $('acceptCall'), declineCall: $('declineCall'), callBar: $('callBar'), callStatus: $('callStatus'),
+    callTimer: $('callTimer'), pttButton: $('pttButton'), muteButton: $('muteButton'), hangupButton: $('hangupButton'), remoteAudio: $('remoteAudio'), micMonitorAudio: $('micMonitorAudio'), toast: $('toast'),
+    settingsButton: $('settingsButton'), settingsOverlay: $('settingsOverlay'), settingsTitle: $('settingsTitle'), settingsKicker: $('settingsKicker'), settingsSaveHint: $('settingsSaveHint'),
+    closeSettings: $('closeSettings'), cancelSettings: $('cancelSettings'), saveSettingsButton: $('saveSettingsButton'),
+    micDeviceSelect: $('micDeviceSelect'), speakerDeviceSelect: $('speakerDeviceSelect'), refreshAudioDevices: $('refreshAudioDevices'),
+    noiseSuppressionInput: $('noiseSuppressionInput'), echoCancellationInput: $('echoCancellationInput'), autoGainInput: $('autoGainInput'), micTestButton: $('micTestButton'), micTestStatus: $('micTestStatus'), micMeterFill: $('micMeterFill'),
+    profileBannerPreview: $('profileBannerPreview'), profileAvatarPreview: $('profileAvatarPreview'), profileNamePreview: $('profileNamePreview'), avatarUploadButton: $('avatarUploadButton'), avatarFileInput: $('avatarFileInput'), avatarRemoveButton: $('avatarRemoveButton'),
+    bannerUploadButton: $('bannerUploadButton'), bannerFileInput: $('bannerFileInput'), bannerRemoveButton: $('bannerRemoveButton'),
+    profileNameInput: $('profileNameInput'), profileEmailInput: $('profileEmailInput'), profilePhoneInput: $('profilePhoneInput'), profileBannerSelect: $('profileBannerSelect'), profileFrameSelect: $('profileFrameSelect'),
+    activityEnabledInput: $('activityEnabledInput'), activityAutoDetectInput: $('activityAutoDetectInput'), activityInput: $('activityInput'), profileDescriptionInput: $('profileDescriptionInput'),
+    quickAudioPanel: $('quickAudioPanel'), quickMicButton: $('quickMicButton'), quickOutputButton: $('quickOutputButton'), quickMicSelect: $('quickMicSelect'), quickOutputSelect: $('quickOutputSelect'), quickOutputVolume: $('quickOutputVolume'), quickOutputVolumeLabel: $('quickOutputVolumeLabel'),
+    notificationSoundPack: $('notificationSoundPack'), notificationOverviewStatus: $('notificationOverviewStatus'), notifyNewMessages: $('notifyNewMessages'), notifyCurrentChannel: $('notifyCurrentChannel'), notifyIncomingCall: $('notifyIncomingCall'), notifyMuteAll: $('notifyMuteAll'),
+    notifyDesktop: $('notifyDesktop'), notifyTaskbar: $('notifyTaskbar'), notifyStreams: $('notifyStreams'), notifyAnniversary: $('notifyAnniversary'), notifyFriendsOnline: $('notifyFriendsOnline'), notifyServerEvents: $('notifyServerEvents'), notifyProfileUpdates: $('notifyProfileUpdates'), notifyReactions: $('notifyReactions'), previewNotificationSounds: $('previewNotificationSounds')
+  };
+
+  const storage = {
+    name: 'ryadom-name', profile: 'ryadom-profile', audio: 'ryadom-audio', outputVolume: 'ryadom-output-volume', outputMuted: 'ryadom-output-muted', notifications: 'ryadom-notifications', theme: 'ryadom-theme', activity: 'ryadom-activity-enabled', activityAuto: 'ryadom-activity-auto', activityText: 'ryadom-activity-text',
+    userCode: 'kakashke-user-code', friends: 'kakashke-friends', friendRequests: 'kakashke-friend-requests', history: (conversation) => `kakashke-dm-${conversation}`
+  };
+  const params = new URLSearchParams(location.search);
+  const isDesktop = Boolean(window.ryadomDesktop?.isDesktop) || params.get('desktop') === '1';
+    const room = localStorage.getItem(storage.room) || 'default';
+
+  function readStoredObject(key, fallback) {
+    try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }; }
+    catch { return { ...fallback }; }
+  }
+
+  function readStoredArray(key) {
+    try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; }
+    catch { return []; }
+  }
+
+  const friendCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function makeFriendCode() {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    return `KM-${Array.from(bytes, (byte) => friendCodeAlphabet[byte % friendCodeAlphabet.length]).join('')}`;
+  }
+  const savedFriendCode = localStorage.getItem(storage.userCode) || '';
+  const myFriendCode = /^KM-[A-Z0-9]{8}$/i.test(savedFriendCode) ? savedFriendCode.toUpperCase() : makeFriendCode();
+  localStorage.setItem(storage.userCode, myFriendCode);
+
+  let profile = readStoredObject(storage.profile, { nickname: '', description: '', email: '', phone: '', avatar: '', banner: 'forest', bannerPhoto: '', frame: 'none' });
+  let audioSettings = readStoredObject(storage.audio, { inputId: '', outputId: '', noiseSuppression: true, echoCancellation: true, autoGainControl: true });
+  const savedOutputVolume = Number(localStorage.getItem(storage.outputVolume) ?? 100);
+  let outputVolume = Number.isFinite(savedOutputVolume) ? Math.max(0, Math.min(100, savedOutputVolume)) : 100;
+  let outputMuted = localStorage.getItem(storage.outputMuted) === 'true';
+  let notificationSettings = readStoredObject(storage.notifications, {
+    soundPack: 'winter', muteAllSounds: false, newMessages: true, currentChannel: true, incomingCall: true,
+    desktop: false, taskbar: true, streams: true, anniversary: true, friendsOnline: true, serverEvents: true, profileUpdates: false, reactions: true
+  });
+  let theme = localStorage.getItem(storage.theme) || 'forest';
+  let activityEnabled = localStorage.getItem(storage.activity) !== 'false';
+  let activityAutoDetect = localStorage.getItem(storage.activityAuto) !== 'false';
+  let activityText = localStorage.getItem(storage.activityText) || '';
+  let detectedGame = '';
+  let gameDetectionBusy = false;
+  let name = profile.nickname || localStorage.getItem(storage.name);
+  if (!name) {
+    name = `Гость ${String(Math.floor(100 + Math.random() * 900))}`;
+    localStorage.setItem(storage.name, name);
+  }
+  name = name.slice(0, 28);
+  profile.nickname = name;
+  let supabaseUserId = null;
+let supabaseReady = false;
+let supabaseAuthPromise = null
+  let peers = [];
+  let friends = readStoredArray(storage.friends).filter((friend) => /^KM-[A-Z0-9]{8}$/i.test(friend?.code || '') && friend.code.toUpperCase() !== myFriendCode);
+  let incomingFriendRequests = readStoredArray(storage.friendRequests).filter((request) => /^KM-[A-Z0-9]{8}$/i.test(request?.from?.code || ''));
+  const onlineFriends = new Map();
+  const knownFriendPresence = new Set();
+
+  // Отдельные P2P-соединения для личных чатов
+const chatPeers = new Map();
+
+  let activeChatCode = '';
+  let activeSidebarView = 'friends';
+  const pendingOutgoingMessages = new Map();
+  let history = [];
+  let toastTimer = null;
+  let pendingIncoming = null;
+  let activeCall = null;
+  let pushToTalkPressed = false;
+  let micOverride = false;
+  let activeSettingsTab = 'audio';
+  let activePersonalTab = 'theme';
+  let draftAvatar = profile.avatar;
+  let draftBannerPhoto = profile.bannerPhoto || '';
+  let micTestStream = null;
+  let micTestContext = null;
+  let micTestFrame = 0;
+
+  const notificationFieldMap = {
+    soundPack: 'notificationSoundPack', newMessages: 'notifyNewMessages', currentChannel: 'notifyCurrentChannel',
+    incomingCall: 'notifyIncomingCall', muteAllSounds: 'notifyMuteAll', desktop: 'notifyDesktop', taskbar: 'notifyTaskbar',
+    streams: 'notifyStreams', anniversary: 'notifyAnniversary', friendsOnline: 'notifyFriendsOnline', serverEvents: 'notifyServerEvents',
+    profileUpdates: 'notifyProfileUpdates', reactions: 'notifyReactions'
+  };
+
+  const rtcConfig = window.RYADOM_RTC_CONFIG || {
+    iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
+  };
+
+  function readHistory(conversation = activeChatCode || room) {
+    try { return JSON.parse(localStorage.getItem(storage.history(conversation)) || '[]').slice(-80); }
+    catch { return []; }
+  }
+
+  function saveHistory(conversation = activeChatCode || room, items = history) {
+    try {
+      localStorage.setItem(storage.history(conversation), JSON.stringify(items.slice(-80)));
+    } catch {
+      // If the device is low on storage, keep the current conversation in memory.
+      const reduced = items.slice(-35);
+      if (conversation === activeChatCode) history = reduced;
+      try { localStorage.setItem(storage.history(conversation), JSON.stringify(reduced)); } catch { /* memory-only fallback */ }
+    }
+  }
+
+  function hash(value) {
+    let result = 0;
+    for (let i = 0; i < value.length; i++) result = ((result << 5) - result + value.charCodeAt(i)) | 0;
+    return Math.abs(result);
+  }
+
+  function initials(value) {
+    const words = value.trim().split(/\s+/).filter(Boolean);
+    return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
+  }
+
+  function makeAvatar(value, extraClass = '', photo = '', frame = 'none') {
+    const el = document.createElement('span');
+    el.className = `avatar ${extraClass}`.trim();
+    const hue = 90 + hash(value) % 120;
+    el.style.backgroundColor = `hsl(${hue} 20% 25%)`;
+    el.style.color = `hsl(${hue} 65% 78%)`;
+    el.textContent = photo ? '' : initials(value);
+    if (photo) { el.style.backgroundImage = `url("${photo}")`; el.classList.add('has-image'); }
+    if (['glow', 'gold', 'orbit'].includes(frame)) el.classList.add(`frame-${frame}`);
+    return el;
+  }
+
+  function updateIdentity() {
+    els.myName.textContent = name;
+    els.myAvatar.textContent = initials(name);
+    els.myAvatar.title = name;
+    setProfileAvatar(els.myAvatar, profile.avatar, name, profile.frame);
+    const shownActivity = getSharedActivity();
+    els.myActivityLabel.textContent = activityEnabled && shownActivity ? shownActivity : 'Мой профиль';
+    els.myActivityLabel.title = els.myActivityLabel.textContent;
+    document.title = `Kakashke Meet — ${name}`;
+    updateProfilePreview();
+  }
+
+  function getSharedActivity() {
+    return activityAutoDetect && detectedGame ? detectedGame : activityText;
+  }
+
+  async function pollCurrentGame() {
+    if (!isDesktop || !window.ryadomDesktop?.detectCurrentGame || !activityEnabled || !activityAutoDetect || gameDetectionBusy) return;
+    gameDetectionBusy = true;
+    try {
+      const currentGame = String(await window.ryadomDesktop.detectCurrentGame() || '').trim().slice(0, 60);
+      if (currentGame !== detectedGame) {
+        detectedGame = currentGame;
+        updateIdentity();
+        updatePeers(peers);
+      }
+    } catch (error) {
+      console.warn('Automatic game detection failed:', error);
+    } finally {
+      gameDetectionBusy = false;
+    }
+  }
+
+  function setProfileAvatar(element, image, label, frame) {
+    element.classList.remove('frame-glow', 'frame-gold', 'frame-orbit');
+    if (frame && frame !== 'none') element.classList.add(`frame-${frame}`);
+    element.textContent = image ? '' : initials(label);
+    element.style.backgroundImage = image ? `url("${image}")` : '';
+    element.classList.toggle('has-image', Boolean(image));
+  }
+
+  function updateProfilePreview() {
+    if (!els.profileAvatarPreview) return;
+    const previewName = els.profileNameInput?.value.trim() || name;
+    const description = els.profileDescriptionInput?.value.trim() || profile.description || 'Добавь описание в настройках профиля.';
+    const editingAppearance = !els.settingsOverlay.hidden && activeSettingsTab === 'appearance';
+    const banner = editingAppearance ? els.profileBannerSelect.value : profile.banner;
+    const frame = editingAppearance ? els.profileFrameSelect.value : profile.frame;
+    els.profileNamePreview.textContent = previewName;
+    setProfileAvatar(els.profileAvatarPreview, draftAvatar, previewName, frame);
+    els.profileBannerPreview.className = `profile-banner-preview banner-${banner}`;
+    els.profileBannerPreview.style.backgroundImage = draftBannerPhoto ? `linear-gradient(180deg,transparent 30%,#090d0bcc),url("${draftBannerPhoto}")` : '';
+    els.profilePopoverName.textContent = previewName;
+    els.profilePopoverDescription.textContent = description;
+    setProfileAvatar(els.profilePopoverAvatar, draftAvatar, previewName, frame);
+    els.profilePopoverBanner.className = `profile-popover-banner banner-${banner}`;
+    els.profilePopoverBanner.style.backgroundImage = draftBannerPhoto ? `linear-gradient(180deg,transparent 20%,#090d0bcc),url("${draftBannerPhoto}")` : '';
+  }
+
+  function applyTheme(value) {
+    const next = ['forest', 'ocean', 'violet'].includes(value) ? value : 'forest';
+    document.documentElement.dataset.theme = next;
+    theme = next;
+  }
+
+  function getAudioConstraints(settings = audioSettings) {
+    const audio = {
+      echoCancellation: Boolean(settings.echoCancellation),
+      noiseSuppression: Boolean(settings.noiseSuppression),
+      autoGainControl: Boolean(settings.autoGainControl)
+    };
+    if (settings.inputId) audio.deviceId = { exact: settings.inputId };
+    return { audio, video: false };
+  }
+
+  function getAudioSettingsFromControls() {
+    return {
+      inputId: els.micDeviceSelect.value,
+      outputId: els.speakerDeviceSelect.value,
+      noiseSuppression: els.noiseSuppressionInput.checked,
+      echoCancellation: els.echoCancellationInput.checked,
+      autoGainControl: els.autoGainInput.checked
+    };
+  }
+
+  function restartMicTestIfActive() {
+    if (!micTestStream) return;
+    stopMicTest();
+    startMicTest();
+  }
+
+  async function refreshAudioDevices(requestPermission = false) {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    let permissionStream;
+    try {
+      if (requestPermission) {
+        permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs = devices.filter((device) => device.kind === 'audioinput');
+      const outputs = devices.filter((device) => device.kind === 'audiooutput');
+      const fill = (select, list, defaultLabel, selectedId) => {
+        const previous = selectedId || select.value;
+        select.replaceChildren(new Option(defaultLabel, ''));
+        for (const [index, device] of list.entries()) {
+          const label = device.label || `${device.kind === 'audioinput' ? 'Микрофон' : 'Устройство вывода'} ${index + 1}`;
+          select.add(new Option(label, device.deviceId));
+        }
+        select.value = list.some((device) => device.deviceId === previous) ? previous : '';
+      };
+      fill(els.micDeviceSelect, inputs, 'Системный микрофон по умолчанию', audioSettings.inputId);
+      fill(els.speakerDeviceSelect, outputs, 'Системное устройство по умолчанию', audioSettings.outputId);
+      fill(els.quickMicSelect, inputs, 'По умолчанию', audioSettings.inputId);
+      fill(els.quickOutputSelect, outputs, 'По умолчанию', audioSettings.outputId);
+      if (requestPermission) showToast('Список аудиоустройств обновлён');
+    } catch (error) {
+      console.warn('Could not enumerate audio devices:', error);
+      if (requestPermission) showToast('Не удалось получить доступ к микрофону');
+    } finally {
+      permissionStream?.getTracks().forEach((track) => track.stop());
+    }
+  }
+
+  async function applyAudioOutput() {
+    els.remoteAudio.volume = outputVolume / 100;
+    els.remoteAudio.muted = outputMuted;
+    updateQuickAudioButtons();
+    if (typeof els.remoteAudio.setSinkId !== 'function') {
+      if (audioSettings.outputId) showToast('Выбор устройства вывода не поддерживается');
+      return;
+    }
+    try { await els.remoteAudio.setSinkId(audioSettings.outputId || 'default'); }
+    catch (error) { console.warn('Could not change output device:', error); showToast('Не получилось выбрать это устройство вывода'); }
+  }
+
+  async function applyAudioPreferencesToCall() {
+    if (!activeCall?.localStream) return;
+    try {
+      const replacement = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+      const nextTrack = replacement.getAudioTracks()[0];
+      const previousTracks = activeCall.localStream.getAudioTracks();
+      const sender = activeCall.pc?.getSenders().find((item) => item.track?.kind === 'audio');
+      if (sender) await sender.replaceTrack(nextTrack);
+      for (const track of previousTracks) track.stop();
+      activeCall.localStream = replacement;
+      syncMicState();
+    } catch (error) {
+      console.warn('Could not apply audio settings during call:', error);
+      showToast('Настройки микрофона применятся при следующем звонке');
+    }
+  }
+
+  function stopMicTest() {
+    if (micTestFrame) cancelAnimationFrame(micTestFrame);
+    micTestFrame = 0;
+    micTestStream?.getTracks().forEach((track) => track.stop());
+    micTestStream = null;
+    els.micMonitorAudio.pause();
+    els.micMonitorAudio.srcObject = null;
+    if (micTestContext) micTestContext.close().catch(() => {});
+    micTestContext = null;
+    if (els.micMeterFill) els.micMeterFill.style.width = '0%';
+    if (els.micTestButton) els.micTestButton.textContent = 'Проверить';
+    if (els.micTestStatus) els.micTestStatus.textContent = 'Нажми и скажи пару слов';
+  }
+
+  async function startMicTest() {
+    if (micTestStream) { playUiSound('micTestStop'); stopMicTest(); return; }
+    playUiSound('micTestStart');
+    try {
+      const currentSettings = getAudioSettingsFromControls();
+      micTestStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints(currentSettings));
+      els.micMonitorAudio.srcObject = micTestStream;
+      els.micMonitorAudio.volume = 0.65;
+      if (typeof els.micMonitorAudio.setSinkId === 'function') {
+        await els.micMonitorAudio.setSinkId(currentSettings.outputId || 'default');
+      }
+      await els.micMonitorAudio.play();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) throw new Error('Audio meter unavailable');
+      micTestContext = new AudioContextClass();
+      await micTestContext.resume();
+      const source = micTestContext.createMediaStreamSource(micTestStream);
+      const analyser = micTestContext.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      els.micTestStatus.textContent = 'Ты слышишь себя — скажи пару слов';
+      els.micTestButton.textContent = 'Остановить';
+      const draw = () => {
+        analyser.getByteTimeDomainData(samples);
+        let energy = 0;
+        for (const value of samples) energy += (value - 128) ** 2;
+        const level = Math.min(100, Math.round(Math.sqrt(energy / samples.length) * 2.8));
+        els.micMeterFill.style.width = `${level}%`;
+        micTestFrame = requestAnimationFrame(draw);
+      };
+      draw();
+    } catch (error) {
+      console.warn('Microphone check failed:', error);
+      stopMicTest();
+      showToast('Не удалось открыть выбранный микрофон');
+    }
+  }
+
+  function updatePeers(list) {
+    peers = list;
+    for (const peer of peers) {
+      if (peer.code && friends.some((friend) => friend.code === peer.code)) onlineFriends.set(peer.code, peer);
+    }
+    renderFriendList();
+    updateChatHeader();
+  }
+
+  function saveFriends() {
+  localStorage.setItem(storage.friends, JSON.stringify(friends));
+  renderFriendList();
+  updateChatHeader();
+}
+
+  function renderFriendRequests() {
+    els.friendRequestsList.replaceChildren();
+    if (!incomingFriendRequests.length) return;
+    const heading = document.createElement('div');
+    heading.className = 'friend-request-heading';
+    heading.textContent = 'ЗАПРОСЫ В ДРУЗЬЯ';
+    els.friendRequestsList.append(heading);
+    for (const request of incomingFriendRequests) {
+      const row = document.createElement('div');
+      row.className = 'friend-request-row';
+      const copy = document.createElement('div');
+      copy.className = 'friend-request-copy';
+      const strong = document.createElement('strong');
+      strong.textContent = request.from.name || request.from.code;
+      const small = document.createElement('small');
+      small.textContent = request.from.code;
+      copy.append(strong, small);
+      const accept = document.createElement('button');
+      accept.className = 'friend-request-accept';
+      accept.type = 'button';
+      accept.textContent = '✓';
+      accept.title = 'Принять запрос';
+      accept.addEventListener('click', () => acceptFriendRequest(request.from.code));
+      const reject = document.createElement('button');
+      reject.className = 'friend-request-reject';
+      reject.type = 'button';
+      reject.textContent = '×';
+      reject.title = 'Отклонить запрос';
+      reject.addEventListener('click', () => rejectFriendRequest(request.from.code));
+      row.append(copy, accept, reject);
+      els.friendRequestsList.append(row);
+    }
+  }
+
+  function renderFriendList() {
+    els.peopleList.replaceChildren();
+    const visibleFriends = activeSidebarView === 'messages'
+      ? friends.filter((friend) => readHistory(friend.code).length > 0)
+      : friends;
+    els.peopleCount.textContent = String(visibleFriends.length);
+    els.sidebarListHeading.textContent = activeSidebarView === 'messages' ? 'ПЕРЕПИСКИ' : 'ДРУЗЬЯ';
+    renderFriendRequests();
+    if (!visibleFriends.length) {
+      const empty = document.createElement('div');
+      empty.className = 'friends-list-empty';
+      empty.textContent = activeSidebarView === 'messages' ? 'Переписки появятся здесь' : 'Добавь друга по коду';
+      els.peopleList.append(empty);
+      return;
+    }
+    for (const friend of visibleFriends) {
+      const presence = onlineFriends.get(friend.code);
+      const displayName = presence?.name || friend.name || friend.code;
+      const button = document.createElement('button');
+      button.className = `person-button${activeChatCode === friend.code ? ' selected' : ''}`;
+      button.type = 'button';
+      button.title = `${displayName} · ${presence ? 'В сети' : 'Не в сети'}`;
+      button.append(makeAvatar(displayName, presence ? 'online' : '', presence?.avatar || friend.avatar, presence?.frame || friend.frame));
+      const copy = document.createElement('span');
+      copy.className = 'person-copy';
+      const strong = document.createElement('strong');
+      strong.textContent = displayName;
+      const small = document.createElement('small');
+      small.textContent = presence?.activity || (presence ? 'В сети' : 'Не в сети');
+      copy.append(strong, small);
+      button.append(copy);
+      button.addEventListener('click', () => openConversation(friend.code));
+      els.peopleList.append(button);
+    }
+  }
+
+  function updateChatHeader() {
+    const friend = friends.find((item) => item.code === activeChatCode);
+    const presence = activeChatCode ? onlineFriends.get(activeChatCode) : null;
+    if (!friend) {
+      els.callButton.disabled = true;
+      return;
+    }
+    els.chatTitle.textContent = presence?.name || friend.name || friend.code;
+    els.roomSubtitle.textContent = presence?.activity || (presence ? 'В сети' : 'Не в сети · сообщения доставятся при подключении');
+    els.callButton.disabled = !friend.userId || !!activeCall;
+  }
+
+  function plural(number, one, few, many) {
+    const n = Math.abs(number) % 100;
+    const last = n % 10;
+    if (n > 10 && n < 20) return many;
+    if (last > 1 && last < 5) return few;
+    if (last === 1) return one;
+    return many;
+  }
+
+  function getCallTarget(showMessage = true) {
+  if (!activeChatCode) {
+    if (showMessage) showToast('Сначала открой переписку с другом');
+    return null;
+  }
+
+  const friend = friends.find((item) => item.code === activeChatCode);
+
+  if (!friend?.userId) {
+    if (showMessage) showToast('Не удалось найти облачный профиль друга');
+    return null;
+  }
+
+  return {
+    id: friend.userId,
+    code: friend.code,
+    name: friend.name,
+    avatar: friend.avatar,
+    frame: friend.frame
+  };
+}
+
+  function normalizeFriendCode(value) {
+    const compact = String(value || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    return /^KM-[A-Z0-9]{8}$/.test(compact) ? compact : '';
+  }
+
+  function showHome(focusAdd = false) {
+    activeChatCode = '';
+    history = [];
+    els.chatTitle.textContent = 'Друзья';
+    els.roomSubtitle.textContent = 'Добавляй друзей по коду и начинай переписку';
+    els.callButton.disabled = true;
+    els.composerWrap.hidden = true;
+    els.messages.replaceChildren(els.welcomeCard);
+    els.welcomeCard.hidden = false;
+    renderFriendList();
+    if (focusAdd) els.friendCodeInput.focus();
+  }
+
+  function setSidebarView(view) {
+    activeSidebarView = view === 'messages' ? 'messages' : 'friends';
+    els.navFriendsButton.classList.toggle('active', activeSidebarView === 'friends');
+    els.navMessagesButton.classList.toggle('active', activeSidebarView === 'messages');
+    renderFriendList();
+  }
+
+ async function copyMyFriendCode() {
+  try {
+    if (window.ryadomDesktop?.isDesktop) {
+      const copied = await window.ryadomDesktop.copyText(myFriendCode);
+      if (!copied) throw new Error('Не удалось скопировать код');
+    } else {
+      await navigator.clipboard.writeText(myFriendCode);
+    }
+
+    showToast('Твой код скопирован');
+  } catch (error) {
+    console.error('Ошибка копирования:', error);
+    window.prompt('Скопируй свой код и отправь его другу:', myFriendCode);
+  }
+}
+
+  function openConversation(code) {
+    const friend = friends.find((item) => item.code === code);
+    if (!friend) return;
+    activeChatCode = code;
+    history = readHistory(code);
+    els.messages.replaceChildren();
+    els.composerWrap.hidden = false;
+    const presence = onlineFriends.get(code);
+    els.chatTitle.textContent = presence?.name || friend.name || friend.code;
+    els.roomSubtitle.textContent = presence?.activity || (presence ? 'В сети' : 'Не в сети · сообщения доставятся при подключении');
+    els.callButton.disabled = !friend.userId || !!activeCall;
+    if (!history.length) {
+      const empty = document.createElement('div');
+      empty.className = 'direct-empty-state';
+      empty.innerHTML = '<span class="direct-empty-icon">✦</span><strong>Начни переписку</strong><small>Сообщения сохраняются в этой личной беседе.</small>';
+      els.messages.append(empty);
+    } else {
+      for (const item of history) renderMessage(item);
+    }
+    renderFriendList();
+    els.messageInput.focus();
+  }
+
+  function addFriend(friend) {
+    const code = normalizeFriendCode(friend?.code);
+    if (!code || code === myFriendCode) return;
+    const existing = friends.find((item) => item.code === code);
+    const saved = {
+  code,
+  userId: friend.userId || existing?.userId || '',
+  name: String(friend.name || existing?.name || code).slice(0, 28),
+  avatar: String(friend.avatar || existing?.avatar || ''),
+  frame: ['none', 'glow', 'gold', 'orbit'].includes(friend.frame) ? friend.frame : (existing?.frame || 'none')
+};
+    if (existing) Object.assign(existing, saved);
+    else friends.push(saved);
+    if (friend.online === false) onlineFriends.delete(code);
+    else if (friend.id) onlineFriends.set(code, { ...friend, code });
+    saveFriends();
+  }
+
+ async function sendFriendRequest() {
+  const code = normalizeFriendCode(els.friendCodeInput.value);
+
+  if (!code) {
+    showToast('Введи код вида KM-ABCD2345');
+    els.friendCodeInput.focus();
+    return;
+  }
+
+  if (code === myFriendCode) {
+    showToast('Это твой собственный код');
+    return;
+  }
+
+  if (friends.some((friend) => friend.code === code)) {
+    showToast('Этот пользователь уже в друзьях');
+    return;
+  }
+
+  if (!supabaseReady || !window.supabase) {
+    showToast('Облачное подключение ещё не готово');
+    return;
+  }
+
+  try {
+    const { data, error } = await window.supabase.rpc(
+      'send_friend_request_by_code',
+      { p_friend_code: code }
+    );
+
+    if (error) throw error;
+
+    els.friendCodeInput.value = '';
+
+    showToast('Заявка отправлена!');
+    console.log('[Supabase] Заявка отправлена:', data);
+
+  } catch (error) {
+    console.error('[Supabase] Ошибка отправки заявки:', error);
+
+    const message = error.message || '';
+
+    if (message.includes('USER_NOT_FOUND')) {
+      showToast('Пользователь с таким кодом не найден');
+    } else if (message.includes('ALREADY_FRIENDS')) {
+      showToast('Вы уже друзья');
+    } else if (message.includes('INCOMING_REQUEST_EXISTS')) {
+      showToast('Этот пользователь уже отправил тебе заявку');
+    } else if (message.includes('OWN_CODE')) {
+      showToast('Это твой собственный код');
+    } else {
+      showToast('Не удалось отправить заявку');
+    }
+  }
+}
+
+  function receiveFriendRequest(request) {
+    const code = normalizeFriendCode(request?.from?.code);
+    if (!code || friends.some((friend) => friend.code === code)) return;
+    if (!incomingFriendRequests.some((item) => item.from.code === code)) {
+      incomingFriendRequests.push({ from: { ...request.from, code } });
+      localStorage.setItem(storage.friendRequests, JSON.stringify(incomingFriendRequests));
+      playNotificationSound('friendsOnline');
+      renderFriendList();
+      showToast(`${request.from.name || code} отправил запрос в друзья`);
+    }
+  }
+
+  async function acceptFriendRequest(code) {
+  const request = incomingFriendRequests.find(
+    (item) => item.from.code === code
+  );
+
+  if (!request) return;
+
+  if (!request.requestId) {
+    showToast('Заявка не найдена в облаке. Обновляем список...');
+    await loadCloudFriendRequests();
+    return;
+  }
+
+  try {
+    const { data: accepted, error } = await window.supabase.rpc(
+      'respond_to_friend_request',
+      {
+        p_request_id: request.requestId,
+        p_status: 'accepted'
+      }
+    );
+
+    if (error) throw error;
+
+    if (!accepted) {
+      showToast('Заявка уже обработана или недоступна');
+      await loadCloudFriendRequests();
+      return;
+    }
+
+    incomingFriendRequests = incomingFriendRequests.filter(
+      (item) => item.from.code !== code
+    );
+
+    localStorage.setItem(
+      storage.friendRequests,
+      JSON.stringify(incomingFriendRequests)
+    );
+
+    await loadCloudFriends();
+
+    renderFriendList();
+    showToast(`${request.from.name || code} добавлен в друзья`);
+
+  } catch (error) {
+    console.error('[Supabase] Ошибка принятия заявки:', error);
+    showToast('Не удалось принять заявку');
+  }
+}
+
+async function rejectFriendRequest(code) {
+  const request = incomingFriendRequests.find(
+    (item) => item.from.code === code
+  );
+
+  if (!request) return;
+
+  if (!request.requestId) {
+    showToast('Заявка не найдена в облаке');
+    await loadCloudFriendRequests();
+    return;
+  }
+
+  try {
+    const { data: rejected, error } = await window.supabase.rpc(
+      'respond_to_friend_request',
+      {
+        p_request_id: request.requestId,
+        p_status: 'rejected'
+      }
+    );
+
+    if (error) throw error;
+
+    if (!rejected) {
+      showToast('Заявка уже обработана');
+      await loadCloudFriendRequests();
+      return;
+    }
+
+    incomingFriendRequests = incomingFriendRequests.filter(
+      (item) => item.from.code !== code
+    );
+
+    localStorage.setItem(
+      storage.friendRequests,
+      JSON.stringify(incomingFriendRequests)
+    );
+
+    renderFriendList();
+
+  } catch (error) {
+    console.error('[Supabase] Ошибка отклонения заявки:', error);
+    showToast('Не удалось отклонить заявку');
+  }
+}
+
+  function receiveDirectMessage(packet) {
+    const code = normalizeFriendCode(packet.fromCode);
+    if (!code || code === myFriendCode) return;
+    if (!friends.some((friend) => friend.code === code)) {
+      addFriend({ code, name: packet.fromName || code });
+    }
+    const conversation = readHistory(code);
+    if (packet.id && conversation.some((item) => item.id === packet.id)) return;
+    const item = {
+      id: packet.id || crypto.randomUUID(), fromCode: code, fromId: packet.fromId || '', fromName: packet.fromName || code,
+      createdAt: packet.createdAt || new Date().toISOString(), text: packet.text || '', image: packet.image || '', imageName: packet.imageName || ''
+    };
+    conversation.push(item);
+    saveHistory(code, conversation);
+    const selected = activeChatCode === code;
+    const focused = document.visibilityState === 'visible' && document.hasFocus();
+    playNotificationSound(selected && focused ? 'currentChannel' : 'newMessage');
+    if (selected) {
+      history = conversation;
+      renderMessage(item);
+    }
+    if (!selected || !focused) {
+      showDesktopNotification('Новое сообщение', `${item.fromName}: ${item.text || 'отправил изображение'}`);
+    }
+    renderFriendList();
+  }
+
+  function removeFailedMessage(messageId, code) {
+    const conversation = readHistory(code).filter((item) => item.id !== messageId);
+    saveHistory(code, conversation);
+    if (activeChatCode === code) {
+      history = conversation;
+      els.messages.replaceChildren();
+      if (history.length) history.forEach(renderMessage);
+      else openConversation(code);
+    }
+    renderFriendList();
+  }
+
+  function formatTime(value) {
+    return new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+  }
+
+  function addMessage(message, persist = true) {
+    if (!activeChatCode || !message || (!message.text && !message.image)) return;
+    if (message.id && history.some((item) => item.id === message.id)) return;
+    const item = {
+      id: message.id || crypto.randomUUID(),
+      fromCode: message.fromCode || (message.fromId === supabaseUserId ? myFriendCode : ''),
+      fromId: message.fromId || supabaseUserId,
+      fromName: message.fromName || name,
+      createdAt: message.createdAt || new Date().toISOString(),
+      text: message.text || '',
+      image: message.image || '',
+      imageName: message.imageName || ''
+    };
+    history.push(item);
+    if (persist) saveHistory(activeChatCode, history);
+    renderMessage(item);
+  }
+
+  function mergeHistory(items) {
+    const known = new Set(history.map((item) => item.id));
+    for (const item of items) {
+      if (!item || !item.id || known.has(item.id) || (!item.text && !item.image)) continue;
+      history.push(item);
+      known.add(item.id);
+    }
+    history.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    saveHistory();
+    els.messages.replaceChildren();
+    for (const item of history.slice(-80)) renderMessage(item);
+  }
+
+  function renderMessage(item) {
+    const row = document.createElement('article');
+    const own = item.fromCode === myFriendCode || item.fromId === supabaseUserId;
+    row.className = `message-row${own ? ' own' : ''}`;
+    const avatar = makeAvatar(item.fromName, 'message-avatar');
+    row.append(avatar);
+    const content = document.createElement('div');
+    content.className = 'message-content';
+    const meta = document.createElement('div');
+    meta.className = 'message-meta';
+    const sender = document.createElement('strong');
+    sender.textContent = own ? 'Вы' : item.fromName;
+    const time = document.createElement('time');
+    time.dateTime = item.createdAt;
+    time.textContent = formatTime(item.createdAt);
+    meta.append(sender, time);
+    content.append(meta);
+    if (item.image && /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,/i.test(item.image)) {
+      const img = document.createElement('img');
+      img.className = `message-image${/^data:image\/gif/i.test(item.image) ? ' gif' : ''}`;
+      img.src = item.image;
+      img.alt = item.imageName ? `Изображение: ${item.imageName}` : 'Изображение';
+      img.loading = 'lazy';
+      content.append(img);
+    }
+    if (item.text) {
+      const bubble = document.createElement('div');
+      bubble.className = 'message-bubble';
+      bubble.textContent = item.text;
+      content.append(bubble);
+    }
+    row.append(content);
+    els.messages.append(row);
+    els.messages.scrollTop = els.messages.scrollHeight;
+  }
+
+  function restoreMessages() {
+    if (!history.length) return;
+    for (const item of history) renderMessage(item);
+  }
+
+
+  function sendMessage(text = '') {
+    if (!activeChatCode) { showToast('Сначала выбери друга'); return; }
+    const clean = text.trim();
+    if (!clean) return;
+    const packet = {
+      type: 'directMessage',
+      id: crypto.randomUUID(),
+      toCode: activeChatCode,
+      fromCode: myFriendCode,
+      fromName: name,
+      createdAt: new Date().toISOString(),
+      text: clean
+    };
+    if (!sendChatPacket(activeChatCode, packet)) return;
+    pendingOutgoingMessages.set(packet.id, packet);
+    addMessage(packet);
+    renderFriendList();
+    els.messageInput.value = '';
+    resizeInput();
+    els.messageInput.focus();
+  }
+
+  function sendImage(file) {
+    if (!activeChatCode) { showToast('Сначала выбери друга'); return; }
+    const targetCode = activeChatCode;
+    const supportedType = file && /^image\/(?:png|jpe?g|gif|webp|avif)$/i.test(file.type);
+    if (!supportedType) {
+      showToast('Выберите изображение PNG, JPG, GIF, WebP или AVIF');
+      return;
+    }
+    if (file.size > 1_500_000) {
+      showToast('Файл должен быть меньше 1,5 МБ');
+      return;
+    }
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      const packet = {
+        type: 'directMessage',
+        id: crypto.randomUUID(),
+        toCode: targetCode,
+        fromCode: myFriendCode,
+        fromName: name,
+        createdAt: new Date().toISOString(),
+        image: String(reader.result),
+        imageName: file.name.slice(0, 100)
+      };
+      if (!sendChatPacket(targetCode, packet)) return;
+      pendingOutgoingMessages.set(packet.id, packet);
+      if (activeChatCode === targetCode) addMessage(packet);
+      else {
+        const conversation = readHistory(targetCode);
+        conversation.push({ ...packet, fromId: supabaseUserId });
+        saveHistory(targetCode, conversation);
+      }
+    });
+    reader.addEventListener('error', () => showToast('Не удалось прочитать файл'));
+    reader.readAsDataURL(file);
+  }
+
+  function resizeInput() {
+    els.messageInput.style.height = 'auto';
+    els.messageInput.style.height = `${Math.min(els.messageInput.scrollHeight, 120)}px`;
+  }
+
+    function showToast(message) {
+        let updateReadyToInstall = false;
+
+  window.ryadomDesktop?.onUpdateAvailable?.((info) => {
+    showToast(`Доступно обновление ${info.version}. Начинаю загрузку...`);
+    window.ryadomDesktop.downloadUpdate();
+  });
+
+  window.ryadomDesktop?.onUpdateDownloaded?.((info) => {
+  updateReadyToInstall = true;
+  els.toast.textContent = `Обновление ${info.version} загружено. Нажми сюда, чтобы установить.`;
+  els.toast.classList.add('show');
+  els.toast.onclick = () => {
+    if (updateReadyToInstall) {
+      window.ryadomDesktop.installUpdate();
+    }
+  };
+});
+      els.toast.textContent = message;
+      els.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
+    }
+
+  function playNotificationSound(kind) {
+    const settingForSound = {
+      newMessage: 'newMessages', currentChannel: 'currentChannel', incomingCall: 'incomingCall', streams: 'streams',
+      anniversary: 'anniversary', friendsOnline: 'friendsOnline', serverEvents: 'serverEvents', profileUpdates: 'profileUpdates', reactions: 'reactions'
+    }[kind];
+    if (!settingForSound || !notificationSettings[settingForSound] || notificationSettings.muteAllSounds) return;
+    playSound(kind);
+  }
+
+  function playSound(kind, pack = notificationSettings.soundPack, force = false, reportBlocked = false) {
+    if (outputMuted && !force && kind !== 'outputOn' && kind !== 'outputOff') return;
+    const soundPack = pack === 'classic' ? 'classic' : 'winter';
+    const soundFile = kind === 'notificationPreview' ? `${soundPack}-notification-preview.wav` : `${soundPack}-${kind}.wav`;
+    const audio = new Audio(new URL(`/sounds/${soundFile}`, location.href).href);
+    audio.preload = 'auto';
+    audio.volume = Math.max(0, Math.min(1, outputVolume / 100));
+    if (audioSettings.outputId && typeof audio.setSinkId === 'function') {
+      try { audio.setSinkId(audioSettings.outputId).catch(() => {}); } catch { /* use the system output */ }
+    }
+    try {
+      const playback = audio.play();
+      playback?.catch((error) => {
+        if (reportBlocked) {
+          showToast(error?.name === 'NotAllowedError' ? 'Разреши звук в приложении и нажми прослушать ещё раз' : 'Не удалось воспроизвести звук на выбранном устройстве');
+        } else if (error?.name !== 'AbortError') console.warn('Could not play app sound:', error);
+      });
+    } catch (error) {
+      if (reportBlocked) showToast('Не удалось воспроизвести звук на выбранном устройстве');
+      console.warn('Could not play app sound:', error);
+    }
+  }
+
+
+function playUiSound(kind) {
+  playSound(kind);
+}
+
+let notificationPreviewAudio = null;
+let notificationPreviewTimer = null;
+let notificationPreviewUrl = null;
+
+async function previewNotificationSounds() {
+  const pack = els.notificationSoundPack.value === 'classic' ? 'classic' : 'winter';
+  const soundFile = `${pack}-notification-preview.wav`;
+
+  if (notificationPreviewAudio) {
+    notificationPreviewAudio.pause();
+    notificationPreviewAudio.currentTime = 0;
+  }
+
+  clearTimeout(notificationPreviewTimer);
+
+  if (notificationPreviewUrl) {
+    URL.revokeObjectURL(notificationPreviewUrl);
+    notificationPreviewUrl = null;
+  }
+
+  try {
+    const response = await fetch(`/sounds/${soundFile}`);
+
+    if (!response.ok) {
+      throw new Error(`Ошибка загрузки: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    notificationPreviewUrl = URL.createObjectURL(blob);
+
+    const audio = new Audio(notificationPreviewUrl);
+    notificationPreviewAudio = audio;
+    audio.volume = Math.max(0, Math.min(1, outputVolume / 100));
+
+    if (audioSettings.outputId && typeof audio.setSinkId === 'function') {
+      try {
+        await audio.setSinkId(audioSettings.outputId);
+      } catch {}
+    }
+
+    await audio.play();
+
+    notificationPreviewTimer = setTimeout(() => {
+      audio.pause();
+      audio.currentTime = 0;
+
+      if (notificationPreviewAudio === audio) {
+        notificationPreviewAudio = null;
+      }
+
+      if (notificationPreviewUrl) {
+        URL.revokeObjectURL(notificationPreviewUrl);
+        notificationPreviewUrl = null;
+      }
+
+      notificationPreviewTimer = null;
+    }, 5000);
+
+  } catch (error) {
+    console.error('Ошибка предпрослушивания:', error);
+    showToast('Не удалось воспроизвести звук');
+  }
+}
+
+
+  function showDesktopNotification(title, body) {
+    const focused = document.visibilityState === 'visible' && document.hasFocus();
+    if (focused) return;
+    if (notificationSettings.desktop && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        const notification = new Notification(title, { body, silent: true });
+        notification.onclick = () => { window.focus(); notification.close(); };
+      } catch { /* desktop notifications may be blocked by Windows settings */ }
+    }
+    if (notificationSettings.taskbar) window.ryadomDesktop?.flashTaskbar?.();
+  }
+
+  function selectSettingsTab(tab) {
+  const validTabs = ['audio', 'profile', 'appearance', 'activity', 'notifications'];
+  activeSettingsTab = validTabs.includes(tab) ? tab : 'audio';
+
+  document.querySelectorAll('.settings-tab').forEach((button) => {
+    button.classList.toggle('active', button.dataset.settingsTab === activeSettingsTab);
+  });
+
+  document.querySelectorAll('.settings-pane').forEach((pane) => {
+    pane.classList.toggle('active', pane.dataset.settingsPane === activeSettingsTab);
+  });
+
+  const titles = {
+    audio: ['ГОЛОСОВОЙ ЧАТ', 'Голос и видео'],
+    profile: ['ЛИЧНАЯ ЗАПИСЬ', 'Мой профиль'],
+    appearance: ['ОФОРМЛЕНИЕ', 'Внешний вид'],
+    activity: ['СТАТУС', 'Активность'],
+    notifications: ['ОПОВЕЩЕНИЯ', 'Уведомления']
+  };
+
+  [els.settingsKicker.textContent, els.settingsTitle.textContent] = titles[activeSettingsTab];
+
+  if (activeSettingsTab === 'appearance') selectPersonalTab(activePersonalTab);
+
+  els.settingsSaveHint.textContent = 'Изменения сохраняются на этом компьютере';
+  els.saveSettingsButton.textContent = 'Сохранить';
+}
+
+  function selectPersonalTab(tab) {
+    const validTabs = ['theme', 'banner', 'frame'];
+    activePersonalTab = validTabs.includes(tab) ? tab : 'theme';
+    document.querySelectorAll('.appearance-tab').forEach((button) => {
+      button.classList.toggle('active', button.dataset.personalTab === activePersonalTab);
+    });
+    document.querySelectorAll('.appearance-pane').forEach((pane) => {
+      pane.classList.toggle('active', pane.dataset.personalPane === activePersonalTab);
+    });
+  }
+
+  function updateNotificationOverview() {
+    const soundStatus = notificationSettings.muteAllSounds ? 'Все звуки отключены' : 'Звуки включены';
+    const desktopStatus = notificationSettings.desktop ? 'рабочий стол включён' : 'рабочий стол выключен';
+    els.notificationOverviewStatus.textContent = `${soundStatus} · ${desktopStatus}`;
+  }
+
+  function openSettings(tab = 'audio') {
+    els.quickAudioPanel.hidden = true;
+    draftAvatar = profile.avatar;
+    draftBannerPhoto = profile.bannerPhoto || '';
+    els.profileNameInput.value = name;
+    els.profileDescriptionInput.value = profile.description || '';
+    els.profileEmailInput.value = profile.email || '';
+    els.profilePhoneInput.value = profile.phone || '';
+    els.profileBannerSelect.value = profile.banner || 'forest';
+    els.profileFrameSelect.value = profile.frame || 'none';
+    els.activityEnabledInput.checked = activityEnabled;
+    els.activityAutoDetectInput.checked = activityAutoDetect;
+    els.activityInput.value = activityText;
+    els.micDeviceSelect.value = audioSettings.inputId || '';
+    els.speakerDeviceSelect.value = audioSettings.outputId || '';
+    els.noiseSuppressionInput.checked = Boolean(audioSettings.noiseSuppression);
+    els.echoCancellationInput.checked = Boolean(audioSettings.echoCancellation);
+    els.autoGainInput.checked = Boolean(audioSettings.autoGainControl);
+    els.quickOutputVolume.value = String(outputVolume);
+    els.quickOutputVolumeLabel.textContent = `${outputVolume}%`;
+    for (const [key, elementId] of Object.entries(notificationFieldMap)) {
+      const control = els[elementId];
+      if (key === 'soundPack') control.value = notificationSettings[key] || 'winter';
+      else control.checked = Boolean(notificationSettings[key]);
+    }
+    updateNotificationOverview();
+    document.querySelectorAll('input[name="themeChoice"]').forEach((input) => { input.checked = input.value === theme; });
+    updateProfilePreview();
+    selectSettingsTab(tab);
+    els.settingsOverlay.hidden = false;
+    if (tab === 'profile') els.profileNameInput.focus();
+    refreshAudioDevices(false);
+  }
+
+  function closeSettings() {
+    stopMicTest();
+    draftAvatar = profile.avatar;
+    draftBannerPhoto = profile.bannerPhoto || '';
+    applyTheme(localStorage.getItem(storage.theme) || 'forest');
+    els.settingsOverlay.hidden = true;
+  }
+
+  showToast('Настройки сохранены');
+closeSettings();
+
+  async function signal(peerId, payload) {
+  const friend = friends.find((item) => item.userId === peerId);
+
+  if (!friend) {
+    console.error('[CALL] Не найден друг для отправки сигнала:', peerId);
+    return false;
+  }
+
+  try {
+    await sendCloudSignal(friend.userId, {
+      ...payload,
+      callSignal: true,
+      fromCode: myFriendCode
+    });
+
+    return true;
+  } catch (error) {
+    console.error('[CALL] Ошибка отправки сигнала:', error);
+    showToast('Не удалось отправить сигнал звонка');
+    return false;
+  }
+}
+
+  function getPeerName(id) {
+  const friend = friends.find((item) => item.userId === id);
+  if (friend?.name) return friend.name;
+
+  for (const peer of onlineFriends.values()) {
+    if (peer.id === id) return peer.name;
+  }
+
+  return peers.find((peer) => peer.id === id)?.name || 'Участник';
+}
+
+  async function startOutgoingCall(peer) {
+    try {
+      activeCall.localStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+      syncMicState();
+      activeCall.pc = createPeerConnection();
+            activeCall.dataChannel = activeCall.pc.createDataChannel('chat', {
+        ordered: true
+      });
+
+      setupDataChannel(activeCall.dataChannel);
+      activeCall.localStream.getTracks().forEach((track) => activeCall.pc.addTrack(track, activeCall.localStream));
+      const offer = await activeCall.pc.createOffer();
+      await activeCall.pc.setLocalDescription(offer);
+      signal(peer.id, { kind: 'offer', callId: activeCall.id, description: activeCall.pc.localDescription });
+    } catch (error) {
+      console.error(error);
+      signal(peer.id, { kind: 'hangup', callId: activeCall?.id, reason: 'mic-error' });
+      endCall(false);
+      showToast(error?.name === 'NotAllowedError' ? 'Разрешите доступ к микрофону в браузере' : 'Не получилось включить микрофон');
+    }
+  }
+
+  async function ensureIncomingPeerConnection() {
+    if (!activeCall) return null;
+    if (!activeCall.localStream) {
+      activeCall.localStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+      syncMicState();
+    }
+    if (!activeCall.pc) {
+      activeCall.pc = createPeerConnection();
+      activeCall.localStream.getTracks().forEach((track) => activeCall.pc.addTrack(track, activeCall.localStream));
+    }
+    return activeCall.pc;
+  }
+
+  function createPeerConnection() {
+    const pc = new RTCPeerConnection(rtcConfig);
+        // P2P-канал для сообщений и файлов
+    pc.ondatachannel = (event) => {
+      const channel = event.channel;
+      setupDataChannel(channel);
+    };
+    pc.onicecandidate = (event) => {
+      if (event.candidate && activeCall?.pc === pc) signal(activeCall.peerId, { kind: 'ice', callId: activeCall.id, candidate: event.candidate });
+    };
+    pc.ontrack = (event) => {
+      if (event.streams && event.streams[0]) {
+        els.remoteAudio.srcObject = event.streams[0];
+        applyAudioOutput();
+        els.remoteAudio.play().catch(() => showToast('Нажмите на страницу, чтобы включить звук звонка'));
+      }
+    };
+    pc.onconnectionstatechange = () => {
+      if (!activeCall || activeCall.pc !== pc) return;
+      if (pc.connectionState === 'connected') {
+        setCallStatus(`На связи с ${activeCall.peerName}`);
+        if (!activeCall.startedAt) {
+          activeCall.startedAt = Date.now();
+          playUiSound('voiceJoin');
+          activeCall.timer = setInterval(updateCallTimer, 1000);
+          updateCallTimer();
+        }
+      } else if (pc.connectionState === 'failed') {
+        setCallStatus('Не удалось соединить звонок');
+        showToast('Сеть не пропускает прямой звонок. Для этой сети нужен TURN-сервер.');
+      } else if (pc.connectionState === 'disconnected') {
+        setCallStatus('Пытаемся восстановить связь…');
+      }
+    };
+    return pc;
+  }
+    function setupDataChannel(channel) {
+    channel.binaryType = 'arraybuffer';
+
+    channel.onopen = () => {
+      console.log('[P2P] Канал передачи данных открыт');
+      if (activeCall) {
+        setCallStatus(`На связи с ${activeCall.peerName}`);
+      }
+    };
+
+    channel.onclose = () => {
+      console.log('[P2P] Канал передачи данных закрыт');
+    };
+
+    channel.onerror = (error) => {
+      console.error('[P2P] Ошибка DataChannel:', error);
+    };
+
+    channel.onmessage = (event) => {
+      console.log('[P2P] Получены данные:', event.data);
+    };
+
+    if (activeCall) {
+      activeCall.dataChannel = channel;
+    }
+  }
+
+  async function handleSignal(packet) {
+    const payload = packet.payload || {};
+    if (payload.kind === 'invite') {
+      if (activeCall || pendingIncoming) {
+        signal(packet.from, { kind: 'reject', callId: payload.callId, reason: 'busy' });
+        return;
+      }
+      pendingIncoming = { id: payload.callId, peerId: packet.from, peerCode: packet.fromCode || '', peerName: packet.fromName || getPeerName(packet.from) };
+      playNotificationSound('incomingCall');
+      showDesktopNotification('Входящий звонок', `${pendingIncoming.peerName} звонит в Kakashke Meet`);
+      els.incomingName.textContent = pendingIncoming.peerName;
+      const caller = onlineFriends.get(pendingIncoming.peerCode) || peers.find((peer) => peer.id === packet.from);
+      els.incomingAvatar.replaceWith(makeAvatar(pendingIncoming.peerName, 'incoming-avatar', caller?.avatar, caller?.frame));
+      els.incomingAvatar = document.querySelector('.incoming-avatar');
+      els.incomingCall.hidden = false;
+      return;
+    }
+    if (payload.kind === 'reject') {
+      if (activeCall?.id === payload.callId) {
+        endCall(false);
+        showToast(payload.reason === 'busy' ? 'Участник сейчас занят' : 'Звонок отклонён');
+      }
+      return;
+    }
+    if (payload.kind === 'hangup') {
+      if (activeCall?.id === payload.callId) {
+        endCall(false);
+        showToast('Звонок завершён');
+      }
+      if (pendingIncoming?.id === payload.callId) {
+        pendingIncoming = null;
+        els.incomingCall.hidden = true;
+      }
+      return;
+    }
+    if (payload.kind === 'accept') {
+  if (activeCall?.id === payload.callId) {
+    clearTimeout(activeCall.timer);
+    activeCall.timer = null;
+
+    showCallBar('Подключение...');
+    await startOutgoingCall({ id: activeCall.peerId });
+  }
+  return;
+}
+    if (!activeCall || activeCall.id !== payload.callId || activeCall.peerId !== packet.from) return;
+    try {
+      if (payload.kind === 'offer') {
+        const pc = await ensureIncomingPeerConnection();
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.description));
+        for (const candidate of activeCall.pendingIce.splice(0)) await pc.addIceCandidate(candidate);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        signal(activeCall.peerId, { kind: 'answer', callId: activeCall.id, description: pc.localDescription });
+      } else if (payload.kind === 'answer') {
+        await activeCall.pc.setRemoteDescription(new RTCSessionDescription(payload.description));
+        for (const candidate of activeCall.pendingIce.splice(0)) await activeCall.pc.addIceCandidate(candidate);
+      } else if (payload.kind === 'ice') {
+        if (activeCall.pc?.remoteDescription) await activeCall.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        else activeCall.pendingIce.push(new RTCIceCandidate(payload.candidate));
+      }
+    } catch (error) {
+      console.error(error);
+      signal(activeCall.peerId, { kind: 'hangup', callId: activeCall.id, reason: 'setup-error' });
+      endCall(false);
+      showToast('Не получилось установить соединение');
+    }
+  }
+
+  function startCall(peer) {
+  if (!peer || activeCall) return;
+
+  if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+    showToast('Для звонков откройте приложение по HTTPS или на localhost');
+    return;
+  }
+
+  const callId = crypto.randomUUID();
+
+  activeCall = {
+    id: callId,
+    peerId: peer.id,
+    peerCode: peer.code,
+    peerName: peer.name,
+    initiator: true,
+    pc: null,
+    localStream: null,
+    pendingIce: [],
+    timer: null,
+    startedAt: null
+  };
+
+  showCallBar(`Звоним ${peer.name}…`);
+  activeCall.timer = setTimeout(() => {
+  if (activeCall?.id !== callId) return;
+
+  showToast('Собеседник не ответил');
+endCall(true);
+}, 40000);
+  signal(peer.id, { kind: 'invite', callId });
+}
+
+  function acceptIncoming() {
+    if (!pendingIncoming) return;
+    const invite = pendingIncoming;
+    pendingIncoming = null;
+    els.incomingCall.hidden = true;
+    activeCall = { id: invite.id, peerId: invite.peerId, peerName: invite.peerName, initiator: false, pc: null, localStream: null, pendingIce: [], timer: null, startedAt: null };
+    showCallBar(`Соединяемся с ${invite.peerName}…`);
+    signal(invite.peerId, { kind: 'accept', callId: invite.id });
+  }
+
+  function declineIncoming() {
+    if (pendingIncoming) signal(pendingIncoming.peerId, { kind: 'reject', callId: pendingIncoming.id });
+    pendingIncoming = null;
+    els.incomingCall.hidden = true;
+  }
+
+  function showCallBar(status) {
+    els.callBar.hidden = false;
+    setCallStatus(status);
+    els.callTimer.textContent = '00:00';
+    updatePeers(peers);
+  }
+
+  function setCallStatus(status) { els.callStatus.textContent = status; }
+
+  function updateCallTimer() {
+    if (!activeCall?.startedAt) return;
+    const seconds = Math.floor((Date.now() - activeCall.startedAt) / 1000);
+    els.callTimer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  function endCall(notifyPeer = true) {
+    const call = activeCall;
+    if (call && notifyPeer) signal(call.peerId, { kind: 'hangup', callId: call.id });
+    if (call?.timer) {
+  clearTimeout(call.timer);
+  clearInterval(call.timer);
+}
+    if (call?.localStream) call.localStream.getTracks().forEach((track) => track.stop());
+    if (call?.dataChannel) {
+  try {
+    call.dataChannel.close();
+  } catch (error) {
+    console.warn('[P2P] Не удалось закрыть DataChannel:', error);
+  }
+}
+    if (call?.pc) {
+      call.pc.onicecandidate = null;
+      call.pc.ontrack = null;
+      try { call.pc.close(); } catch { /* already closed */ }
+    }
+    activeCall = null;
+    pushToTalkPressed = false;
+    micOverride = false;
+    els.remoteAudio.srcObject = null;
+    els.callBar.hidden = true;
+    els.muteButton.classList.remove('muted');
+    els.muteButton.title = 'Включить постоянный микрофон';
+    els.muteButton.setAttribute('aria-label', 'Включить постоянный микрофон');
+    els.pttButton.classList.remove('talking');
+    updateQuickAudioButtons();
+    updateQuickAudioButtons();
+    updatePeers(peers);
+  }
+
+  function syncMicState() {
+    const enabled = micOverride || pushToTalkPressed;
+    activeCall?.localStream?.getAudioTracks().forEach((track) => { track.enabled = enabled; });
+    els.muteButton.classList.toggle('muted', !micOverride);
+    const shortcut = isDesktop ? ' (Ctrl+Alt+F8)' : '';
+    els.muteButton.title = micOverride ? `Выключить постоянный микрофон${shortcut}` : `Включить постоянный микрофон${shortcut}`;
+    els.muteButton.setAttribute('aria-label', micOverride ? 'Выключить постоянный микрофон' : 'Включить постоянный микрофон');
+    els.pttButton.classList.toggle('talking', pushToTalkPressed);
+    updateQuickAudioButtons();
+  }
+
+  function updateQuickAudioButtons() {
+    if (!els.quickMicButton) return;
+    els.quickMicButton.classList.toggle('muted', !micOverride);
+    els.quickMicButton.title = micOverride ? 'Выключить микрофон' : 'Включить микрофон';
+    els.quickMicButton.setAttribute('aria-label', els.quickMicButton.title);
+    els.quickOutputButton.classList.toggle('muted', outputMuted);
+    els.quickOutputButton.title = outputMuted ? 'Включить звук звонка' : 'Выключить звук звонка';
+    els.quickOutputButton.setAttribute('aria-label', els.quickOutputButton.title);
+  }
+
+  function toggleQuickAudioPanel() {
+    els.quickAudioPanel.hidden = !els.quickAudioPanel.hidden;
+    if (!els.quickAudioPanel.hidden) {
+      els.quickMicSelect.value = audioSettings.inputId || '';
+      els.quickOutputSelect.value = audioSettings.outputId || '';
+      els.quickOutputVolume.value = String(outputVolume);
+      els.quickOutputVolumeLabel.textContent = `${outputVolume}%`;
+      refreshAudioDevices(false);
+    }
+  }
+
+  async function applyQuickMicrophone() {
+    audioSettings.inputId = els.quickMicSelect.value;
+    els.micDeviceSelect.value = audioSettings.inputId;
+    localStorage.setItem(storage.audio, JSON.stringify(audioSettings));
+    await applyAudioPreferencesToCall();
+    showToast('Микрофон выбран');
+  }
+
+  async function applyQuickOutput() {
+    audioSettings.outputId = els.quickOutputSelect.value;
+    els.speakerDeviceSelect.value = audioSettings.outputId;
+    localStorage.setItem(storage.audio, JSON.stringify(audioSettings));
+    await applyAudioOutput();
+    showToast('Устройство вывода выбрано');
+  }
+
+  function setOutputMuted(value) {
+    outputMuted = Boolean(value);
+    localStorage.setItem(storage.outputMuted, String(outputMuted));
+    applyAudioOutput();
+  }
+
+  function toggleOutputMute() {
+    playUiSound(outputMuted ? 'outputOn' : 'outputOff');
+    setOutputMuted(!outputMuted);
+  }
+
+  function toggleMute() {
+    playUiSound(micOverride ? 'micOff' : 'micOn');
+    micOverride = !micOverride;
+    syncMicState();
+  }
+
+  function startPushToTalk(event) {
+    if (!activeCall) return;
+    event.preventDefault();
+    pushToTalkPressed = true;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer capture is optional */ }
+    syncMicState();
+  }
+
+  function stopPushToTalk() {
+    pushToTalkPressed = false;
+    syncMicState();
+  }
+
+    async function initializeSupabase() {
+    if (!window.supabase) {
+      throw new Error('Supabase SDK не загружен');
+    }
+
+    const client = window.supabase;
+
+    console.log('[Supabase] Проверяем авторизацию...');
+
+    let { data, error } = await client.auth.getSession();
+
+    if (error) throw error;
+
+    if (!data.session) {
+      const result = await client.auth.signInAnonymously();
+
+      if (result.error) throw result.error;
+
+      data = result.data;
+    }
+
+    const user = data.session?.user || data.user;
+
+    if (!user) {
+      throw new Error('Не удалось получить ID пользователя');
+    }
+
+    supabaseUserId = user.id;
+
+    console.log('[Supabase] ID пользователя:', supabaseUserId);
+
+    const { data: existingProfile, error: profileError } = await client
+      .from('profiles')
+      .select('user_id, friend_code, display_name')
+      .eq('user_id', supabaseUserId)
+      .maybeSingle();
+
+    if (profileError) throw profileError;
+
+    if (existingProfile) {
+      const cloudCode = normalizeFriendCode(existingProfile.friend_code);
+
+      if (!cloudCode) {
+        throw new Error('В облачном профиле неправильный код друга');
+      }
+
+      if (cloudCode !== myFriendCode) {
+        throw new Error(
+          'Код друга в облаке отличается от локального. Нужна синхронизация.'
+        );
+      }
+    } else {
+      const { error: insertError } = await client
+        .from('profiles')
+        .insert({
+          user_id: supabaseUserId,
+          friend_code: myFriendCode,
+          display_name: name
+        });
+
+      if (insertError) throw insertError;
+    }
+
+    supabaseReady = true;
+
+    console.log('[Supabase] Профиль успешно зарегистрирован:', myFriendCode);
+
+    return supabaseUserId;
+  }
+  async function loadCloudFriendRequests() {
+  if (!supabaseReady || !supabaseUserId) return;
+
+  const { data, error } = await window.supabase
+    .from('friend_requests')
+    .select('id, sender_id, recipient_id, status, created_at')
+    .eq('recipient_id', supabaseUserId)
+    .eq('status', 'pending');
+
+  if (error) {
+    console.error('[Supabase] Ошибка загрузки заявок:', error);
+    return;
+  }
+
+  for (const request of data || []) {
+    const { data: profiles, error: profileError } =
+      await window.supabase.rpc('get_request_sender', {
+        p_sender_id: request.sender_id
+      });
+
+    if (profileError) {
+      console.error('[Supabase] Ошибка получения отправителя:', profileError);
+      continue;
+    }
+
+    const sender = profiles?.[0];
+    if (!sender) continue;
+
+    const code = normalizeFriendCode(sender.friend_code);
+    if (!code || code === myFriendCode) continue;
+
+    if (friends.some((friend) => friend.code === code)) continue;
+
+    const existing = incomingFriendRequests.find(
+      (item) => item.from.code === code
+    );
+
+    if (existing) {
+      existing.requestId = request.id;
+    } else {
+      incomingFriendRequests.push({
+        requestId: request.id,
+        from: {
+          code,
+          name: sender.display_name || code
+        }
+      });
+
+      playNotificationSound('friendsOnline');
+      showToast(`${sender.display_name || code} отправил запрос в друзья`);
+    }
+  }
+
+  localStorage.setItem(
+    storage.friendRequests,
+    JSON.stringify(incomingFriendRequests)
+  );
+
+  renderFriendList();
+}
+async function loadCloudFriends() {
+  if (!supabaseReady || !supabaseUserId) return;
+
+  const { data, error } = await window.supabase.rpc(
+    'get_my_cloud_friends'
+  );
+
+  if (error) {
+    console.error('[Supabase] Ошибка загрузки друзей:', error);
+    return;
+  }
+
+  for (const friend of data || []) {
+    const code = normalizeFriendCode(friend.friend_code);
+
+    if (!code || code === myFriendCode) continue;
+
+    addFriend({
+  code,
+  userId: friend.user_id,
+  name: friend.display_name || code
+});
+  }
+
+  renderFriendList();
+  console.log('[Supabase] Список друзей обновлён');
+}
+function subscribeFriendRequests() {
+  if (!supabaseReady || !supabaseUserId) return;
+
+  window.supabase
+    .channel('friend-requests-' + supabaseUserId)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'friend_requests',
+        filter: 'recipient_id=eq.' + supabaseUserId
+      },
+      (payload) => {
+        console.log('[Supabase] Изменение заявки:', payload);
+        loadCloudFriendRequests();
+      }
+    )
+    .subscribe();
+}
+function subscribeCloudSignals() {
+  if (!supabaseReady || !supabaseUserId) return;
+
+  window.supabase
+    .channel('rtc-signals-' + supabaseUserId)
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'rtc_signals',
+        filter: 'recipient_id=eq.' + supabaseUserId
+      },
+      async (payload) => {
+        console.log('[P2P] Получен сигнал:', payload.new);
+
+        await handleCloudSignal(payload.new);
+      }
+    )
+    .subscribe((status) => {
+      console.log('[P2P] Статус сигнализации:', status);
+    });
+}
+async function sendCloudSignal(recipientId, payload) {
+  if (!supabaseReady || !recipientId) {
+    throw new Error('Нет ID получателя или подключения Supabase');
+  }
+
+  const { data, error } = await window.supabase.rpc(
+    'send_rtc_signal',
+    {
+      p_recipient_id: recipientId,
+      p_payload: payload
+    }
+  );
+
+  if (error) {
+    console.error('[P2P] Ошибка отправки сигнала:', error);
+    throw error;
+  }
+
+  return data;
+}
+
+function createChatPeerConnection(friend) {
+  const pc = new RTCPeerConnection(rtcConfig);
+
+  const peer = {
+  code: friend.code,
+  userId: friend.userId,
+  pc,
+  dataChannel: null,
+  pendingIce: [],
+  outbox: []
+};
+
+  chatPeers.set(friend.code, peer);
+
+  pc.onicecandidate = (event) => {
+    if (event.candidate) {
+      sendCloudSignal(peer.userId, {
+        kind: 'chat-ice',
+        candidate: event.candidate
+      }).catch(console.error);
+    }
+  };
+
+  pc.ondatachannel = (event) => {
+    setupChatDataChannel(peer, event.channel);
+  };
+
+  pc.onconnectionstatechange = () => {
+    console.log(
+      '[P2P] Состояние чата:',
+      friend.code,
+      pc.connectionState
+    );
+
+    if (pc.connectionState === 'failed' ||
+        pc.connectionState === 'closed') {
+      chatPeers.delete(friend.code);
+    }
+  };
+
+  return peer;
+}
+
+
+function sendChatPacket(friendCode, packet) {
+  let peer = chatPeers.get(friendCode);
+
+  if (peer?.dataChannel?.readyState === 'open') {
+    peer.dataChannel.send(JSON.stringify(packet));
+    return true;
+  }
+
+  if (!peer) {
+    const friend = friends.find(
+      (item) => item.code === friendCode
+    );
+
+    if (!friend || !friend.userId) {
+      showToast('Не удалось найти друга в облаке');
+      return false;
+    }
+
+    peer = createChatPeerConnection(friend);
+  }
+
+  peer.outbox.push(packet);
+
+  if (peer.pc.signalingState === 'stable' &&
+      !peer.pc.localDescription) {
+    connectToChatFriend(friendCode);
+  }
+
+  showToast('Соединяемся с другом...');
+  return true;
+}
+
+async function connectToChatFriend(friendCode) {
+  const friend = friends.find(
+    (item) => item.code === friendCode
+  );
+
+  if (!friend || !friend.userId) {
+    showToast('Не удалось найти облачный ID друга');
+    return null;
+  }
+
+  let peer = chatPeers.get(friendCode);
+
+  if (!peer) {
+    peer = createChatPeerConnection(friend);
+  }
+
+  if (peer.dataChannel?.readyState === 'open') {
+    return peer;
+  }
+
+  if (peer.connectingPromise) {
+    return peer.connectingPromise;
+  }
+
+  if (peer.pc.localDescription || peer.pc.remoteDescription) {
+    return peer;
+  }
+
+  peer.connectingPromise = (async () => {
+    const channel = peer.pc.createDataChannel('chat', {
+      ordered: true
+    });
+
+    setupChatDataChannel(peer, channel);
+
+    const offer = await peer.pc.createOffer();
+    await peer.pc.setLocalDescription(offer);
+
+    await sendCloudSignal(peer.userId, {
+      kind: 'chat-offer',
+      description: peer.pc.localDescription
+    });
+
+    console.log('[P2P] Отправлен offer другу:', friendCode);
+
+    return peer;
+  })();
+
+  try {
+    return await peer.connectingPromise;
+  } catch (error) {
+    console.error('[P2P] Ошибка подключения:', error);
+    peer.connectingPromise = null;
+    showToast('Не удалось подключиться к другу');
+    return null;
+  }
+}
+
+function setupChatDataChannel(peer, channel) {
+  peer.dataChannel = channel;
+  channel.binaryType = 'arraybuffer';
+
+  channel.onopen = () => {
+    console.log('[P2P] Чат подключён:', peer.code);
+
+    // Отправляем сообщения, которые ожидали подключения
+    const queued = peer.outbox || [];
+    peer.outbox = [];
+
+    for (const packet of queued) {
+      try {
+        channel.send(JSON.stringify(packet));
+        console.log('[P2P] Отправлено сообщение из очереди');
+      } catch (error) {
+        console.error('[P2P] Ошибка отправки из очереди:', error);
+        peer.outbox.push(packet);
+      }
+    }
+  };
+
+  channel.onclose = () => {
+    console.log('[P2P] Канал чата закрыт:', peer.code);
+  };
+
+  channel.onerror = (error) => {
+    console.error('[P2P] Ошибка канала чата:', error);
+  };
+
+  channel.onmessage = (event) => {
+    try {
+      const packet = JSON.parse(event.data);
+
+      if (packet.type === 'directMessage') {
+        receiveDirectMessage(packet);
+      }
+    } catch (error) {
+      console.error('[P2P] Ошибка обработки сообщения:', error);
+    }
+  };
+}
+
+
+async function handleCloudSignal(signalRow) {
+  if (!signalRow?.payload || !signalRow.sender_id) return;
+
+  try {
+    let friend = friends.find(
+      (item) => item.userId === signalRow.sender_id
+    );
+
+    if (!friend) {
+      await loadCloudFriends();
+
+      friend = friends.find(
+        (item) => item.userId === signalRow.sender_id
+      );
+    }
+
+    if (!friend) {
+      console.warn('[P2P] Неизвестный отправитель сигнала');
+      return;
+    }
+
+    const payload = signalRow.payload;
+
+    // Обработка сигналов голосового звонка
+if (payload.callSignal) {
+  await handleSignal({
+    from: signalRow.sender_id,
+    payload,
+    fromCode: payload.fromCode
+  });
+  return;
+}
+
+    let peer = chatPeers.get(friend.code);
+
+    if (!peer) {
+      peer = createChatPeerConnection(friend);
+    }
+
+    const pc = peer.pc;
+
+    if (payload.kind === 'chat-offer') {
+      await pc.setRemoteDescription(
+        new RTCSessionDescription(payload.description)
+      );
+
+      for (const candidate of peer.pendingIce.splice(0)) {
+        await pc.addIceCandidate(candidate);
+      }
+
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      await sendCloudSignal(peer.userId, {
+        kind: 'chat-answer',
+        description: pc.localDescription
+      });
+
+    } else if (payload.kind === 'chat-answer') {
+      await pc.setRemoteDescription(
+        new RTCSessionDescription(payload.description)
+      );
+
+      for (const candidate of peer.pendingIce.splice(0)) {
+        await pc.addIceCandidate(candidate);
+      }
+
+    } else if (payload.kind === 'chat-ice') {
+      const candidate = new RTCIceCandidate(payload.candidate);
+
+      if (pc.remoteDescription) {
+        await pc.addIceCandidate(candidate);
+      } else {
+        peer.pendingIce.push(candidate);
+      }
+    }
+
+  } catch (error) {
+    console.error('[P2P] Ошибка обработки сигнала:', error);
+  }
+}
+ function init() {
+  initializeSupabase()
+    .then(async () => {
+  subscribeFriendRequests();
+  subscribeCloudSignals();
+
+  await loadCloudFriendRequests();
+  await loadCloudFriends();
+
+  console.log('[Supabase] Облачные друзья, заявки и P2P-сигнализация загружены');
+})
+    .catch((error) => {
+      console.error('[Supabase] Ошибка запуска:', error);
+      showToast('Не удалось подключиться к облаку');
+    });
+
+    els.chatTitle.textContent = 'Друзья';
+    els.friendCodeDisplay.textContent = myFriendCode;
+    updateIdentity();
+    showHome();
+// Подключение и сигнализация работают через Supabase.
+    window.setInterval(pollCurrentGame, 15000);
+    pollCurrentGame();
+
+    applyTheme(theme);
+    els.profileButton.addEventListener('click', () => openSettings('profile'));
+    els.copyFriendCodeButton.addEventListener('click', copyMyFriendCode);
+    els.sendFriendRequestButton.addEventListener('click', sendFriendRequest);
+    els.friendCodeInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); sendFriendRequest(); }
+    });
+    els.navFriendsButton.addEventListener('click', () => { setSidebarView('friends'); if (activeChatCode) showHome(); });
+    els.navMessagesButton.addEventListener('click', () => setSidebarView('messages'));
+    els.addFriendButton.addEventListener('click', () => showHome(true));
+    els.sendButton.addEventListener('click', () => sendMessage(els.messageInput.value));
+    els.messageInput.addEventListener('input', resizeInput);
+    els.messageInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage(els.messageInput.value);
+      }
+    });
+    els.attachButton.addEventListener('click', () => els.fileInput.click());
+    els.fileInput.addEventListener('change', () => {
+      if (els.fileInput.files?.[0]) sendImage(els.fileInput.files[0]);
+      els.fileInput.value = '';
+    });
+    els.callButton.addEventListener('click', () => {
+      const peer = getCallTarget();
+      if (peer) startCall(peer);
+    });
+    els.acceptCall.addEventListener('click', acceptIncoming);
+    els.declineCall.addEventListener('click', declineIncoming);
+    els.hangupButton.addEventListener('click', () => endCall(true));
+    els.muteButton.addEventListener('click', toggleMute);
+    els.pttButton.addEventListener('pointerdown', startPushToTalk);
+    els.pttButton.addEventListener('pointerup', stopPushToTalk);
+    els.pttButton.addEventListener('pointercancel', stopPushToTalk);
+    els.pttButton.addEventListener('lostpointercapture', stopPushToTalk);
+    els.pttButton.addEventListener('keydown', (event) => {
+      if ((event.code === 'Space' || event.code === 'Enter') && !event.repeat) startPushToTalk(event);
+    });
+    els.pttButton.addEventListener('keyup', (event) => {
+      if (event.code === 'Space' || event.code === 'Enter') stopPushToTalk();
+    });
+    window.addEventListener('blur', stopPushToTalk);
+    els.settingsButton.addEventListener('click', () => openSettings('audio'));
+    els.quickMicButton.addEventListener('click', toggleMute);
+    els.quickOutputButton.addEventListener('click', toggleOutputMute);
+    document.querySelectorAll('[data-open-audio-menu]').forEach((button) => {
+      button.addEventListener('click', toggleQuickAudioPanel);
+    });
+    els.quickMicSelect.addEventListener('change', applyQuickMicrophone);
+    els.quickOutputSelect.addEventListener('change', applyQuickOutput);
+    els.quickOutputVolume.addEventListener('input', () => {
+      outputVolume = Number(els.quickOutputVolume.value);
+      els.quickOutputVolumeLabel.textContent = `${outputVolume}%`;
+      localStorage.setItem(storage.outputVolume, String(outputVolume));
+      els.remoteAudio.volume = outputVolume / 100;
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (!event.target.closest('.profile-row-wrap')) els.quickAudioPanel.hidden = true;
+    });
+    document.querySelectorAll('.settings-tab').forEach((button) => {
+      button.addEventListener('click', () => selectSettingsTab(button.dataset.settingsTab));
+    });
+    document.querySelectorAll('.appearance-tab').forEach((button) => {
+      button.addEventListener('click', () => selectPersonalTab(button.dataset.personalTab));
+    });
+    els.closeSettings.addEventListener('click', closeSettings);
+    els.cancelSettings.addEventListener('click', closeSettings);
+    els.saveSettingsButton.addEventListener('click', saveActiveSettings);
+    els.refreshAudioDevices.addEventListener('click', () => refreshAudioDevices(true));
+    els.previewNotificationSounds.addEventListener('click', previewNotificationSounds);
+    els.micTestButton.addEventListener('click', startMicTest);
+    [els.micDeviceSelect, els.speakerDeviceSelect, els.noiseSuppressionInput, els.echoCancellationInput, els.autoGainInput].forEach((control) => {
+      control.addEventListener('change', restartMicTestIfActive);
+    });
+    els.avatarUploadButton.addEventListener('click', () => els.avatarFileInput.click());
+    els.avatarFileInput.addEventListener('change', () => {
+      const file = els.avatarFileInput.files?.[0];
+      if (!file) return;
+      if (file.size > 2_500_000) { showToast('Изображение должно быть меньше 2,5 МБ'); els.avatarFileInput.value = ''; return; }
+      const reader = new FileReader();
+      reader.addEventListener('load', async () => {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const canvas = document.createElement('canvas');
+          canvas.width = 192; canvas.height = 192;
+          const size = Math.min(bitmap.width, bitmap.height);
+          const x = Math.floor((bitmap.width - size) / 2), y = Math.floor((bitmap.height - size) / 2);
+          canvas.getContext('2d').drawImage(bitmap, x, y, size, size, 0, 0, 192, 192);
+          bitmap.close();
+          draftAvatar = canvas.toDataURL('image/webp', 0.78);
+        } catch { draftAvatar = String(reader.result || ''); }
+        updateProfilePreview();
+      });
+      reader.addEventListener('error', () => showToast('Не удалось открыть изображение'));
+      reader.readAsDataURL(file);
+      els.avatarFileInput.value = '';
+    });
+    els.avatarRemoveButton.addEventListener('click', () => { draftAvatar = ''; updateProfilePreview(); });
+    els.bannerUploadButton.addEventListener('click', () => els.bannerFileInput.click());
+    els.bannerFileInput.addEventListener('change', () => {
+      const file = els.bannerFileInput.files?.[0];
+      if (!file) return;
+      if (file.size > 6_000_000) { showToast('Фотография баннера должна быть меньше 6 МБ'); els.bannerFileInput.value = ''; return; }
+      const reader = new FileReader();
+      reader.addEventListener('load', async () => {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const canvas = document.createElement('canvas');
+          canvas.width = 960; canvas.height = 288;
+          const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
+          const width = bitmap.width * scale, height = bitmap.height * scale;
+          canvas.getContext('2d').drawImage(bitmap, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+          bitmap.close();
+          draftBannerPhoto = canvas.toDataURL('image/webp', 0.76);
+        } catch {
+          draftBannerPhoto = String(reader.result || '');
+        }
+        updateProfilePreview();
+      });
+      reader.addEventListener('error', () => showToast('Не удалось открыть фотографию'));
+      reader.readAsDataURL(file);
+      els.bannerFileInput.value = '';
+    });
+    els.bannerRemoveButton.addEventListener('click', () => { draftBannerPhoto = ''; updateProfilePreview(); });
+    els.profileNameInput.addEventListener('input', updateProfilePreview);
+    els.profileDescriptionInput.addEventListener('input', updateProfilePreview);
+    els.profileBannerSelect.addEventListener('change', updateProfilePreview);
+    els.profileFrameSelect.addEventListener('change', updateProfilePreview);
+    document.querySelectorAll('input[name="themeChoice"]').forEach((input) => {
+      input.addEventListener('change', () => applyTheme(input.value));
+    });
+    els.settingsOverlay.addEventListener('click', (event) => {
+      if (event.target === els.settingsOverlay) closeSettings();
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (!els.quickAudioPanel.hidden) els.quickAudioPanel.hidden = true;
+      else if (!els.settingsOverlay.hidden) closeSettings();
+    });
+    navigator.mediaDevices?.addEventListener?.('devicechange', () => refreshAudioDevices(false));
+    applyAudioOutput();
+    syncMicState();
+    window.ryadomDesktop?.onToggleMicrophone?.(toggleMute);
+    if (!isDesktop) document.querySelector('.mic-shortcut')?.setAttribute('hidden', '');
+
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }
+
+  init();
+})();
