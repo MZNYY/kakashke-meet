@@ -1,6 +1,6 @@
 {
   "name": "ryadom-chat",
- "version": "0.2.0",
+  "version": "0.2.0",
   "private": true,
   "productName": "Kakashke Meet",
   "description": "Настольный голосовой чат Kakashke Meet",
@@ -23,7 +23,7 @@
     "files": [
       "index.html",
       "styles.css",
-            "app.js",
+      "app.js",
       "supabase-bundle.js",
       "icon.png",
       "icon.ico",
@@ -35,12 +35,12 @@
     ],
     "artifactName": "Kakashke-Meet-Setup-${version}.${ext}",
     "publish": [
-  {
-    "provider": "github",
-    "owner": "MZNYY",
-    "repo": "kakashke-meet"
-  }
-],
+      {
+        "provider": "github",
+        "owner": "MZNYY",
+        "repo": "kakashke-meet"
+      }
+    ],
     "win": {
       "icon": "icon.ico",
       "target": "nsis"
@@ -52,6 +52,7 @@
     }
   },
   "dependencies": {
+    "@supabase/server": "^1.10.0",
     "@supabase/supabase-js": "^2.121.0",
     "electron-updater": "^6.8.11"
   }

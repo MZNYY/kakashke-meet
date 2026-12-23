@@ -1994,30 +1994,45 @@ html[data-theme="violet"] .gif-results::-webkit-scrollbar-thumb:hover {
   border-radius: 999px;
 }
 #messages::-webkit-scrollbar-thumb:hover { background: var(--green); }
-/* === Плашка действий над сообщением (как в Discord) === */
+/* === Плашка действий в стиле Discord: по всей ширине строки === */
+.message-row {
+  position: relative;
+}
+
+/* Сама плашка: скрыта, но при наведении на всю строку становится видимой */
 .message-toolbar {
   position: absolute;
-  top: 4px;
-  left: 100%;
-  padding-left: 11px;
-  margin-left: -3px;
+  top: -14px;
+  left: 0;
+  right: 0;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  background: #1a1f1c;
-  border: 1px solid #2a332e;
-  border-radius: 8px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 8px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s;
-  z-index: 5;
-  white-space: nowrap;
+  transition: opacity 0.12s ease;
+  z-index: 10;
 }
+
+/* Триггер: наводишься на ЛЮБУЮ часть строки сообщения (пузырь, картинка, пустое место до края) — плашка появляется */
 .message-row:hover .message-toolbar {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* Невидимая область, чтобы плашка не пропадала, когда мышь в верхнем отступе/над сообщением */
+.message-row::before {
+  content: '';
+  position: absolute;
+  top: -16px;
+  left: 0;
+  right: 0;
+  height: 16px;
 }
 .message-toolbar button {
   width: 26px;
@@ -2117,4 +2132,258 @@ html[data-theme="violet"] .gif-results::-webkit-scrollbar-thumb:hover {
 }
 .chat-panel.with-profile-panel {
   grid-template-columns: minmax(0, 1fr) 260px !important;
+}
+/* === Карточка звонка в стиле Discord === */
+.chat-panel.with-profile-panel > .active-call-card,
+.chat-panel:not(.with-profile-panel) > .active-call-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 24px 22px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.active-call-avatars {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: center;
+}
+.call-avatar {
+  width: 84px;
+  height: 84px;
+  font-size: 26px;
+  border-radius: 50%;
+}
+.active-call-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f0f4ef;
+  letter-spacing: 0.2px;
+}
+.active-call-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.active-call-timer {
+  font-size: 12px;
+  color: #8a9490;
+}
+
+.active-call-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: #1f2321;
+  border: 1px solid #2c322f;
+  border-radius: 14px;
+}
+.call-card-btn {
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #d5ddd7;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, color 0.12s;
+}
+.call-card-btn:hover { background: #2b302d; color: #fff; }
+.call-card-btn.muted { background: #3b1f1f; color: #ff8a8a; }
+.call-card-hangup {
+  background: #c8362f;
+  color: #fff;
+  border-radius: 10px;
+}
+.call-card-hangup:hover { background: #d9433b; }
+/* === Компактная панель звонка в сайдбаре (Discord-style) === */
+.sidebar-call-panel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 8px 0 0;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+.sidebar-call-panel[hidden] { display: none; }
+
+.sidebar-call-avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 11px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.sidebar-call-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sidebar-call-copy strong {
+  font-size: 12px;
+  color: #e8efe9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-call-copy small {
+  font-size: 10px;
+  color: var(--green);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-call-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.sidebar-call-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #b8c2bd;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, color 0.12s;
+}
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+.app-shell {
+  height: 100vh;
+  max-height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+.chat-panel {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.chat-panel.with-profile-panel {
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+}
+.chat-panel.with-profile-panel > #messages {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+#messages {
+  justify-content: flex-start !important;
+}
+#messages > *:first-child {
+  margin-top: auto !important;
+}
+.message-reaction {
+  border: 1px solid #ffffff14;
+  background: #1a221d;
+  color: #dce4dc;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.message-reaction:hover {
+  background: #232d26;
+  border-color: #ffffff28;
+}
+.message-row {
+  width: 100% !important;
+  max-width: none !important;
+}
+/* === Точка статуса в шапке чата (как в Discord) === */
+.chat-status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #6b7671; /* серый — не в сети */
+  vertical-align: middle;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.chat-status-dot.online {
+  background: #4ade80; /* зелёный — в сети */
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
+}
+.chat-status-dot.blocked {
+  background: #cf9292;
+}
+.chat-status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #6b7671;
+  vertical-align: middle;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.chat-status-dot.online {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
+}
+.chat-status-dot.blocked {
+  background: #cf9292;
+}
+.avatar:after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #141a17;
+  border-radius: 50%;
+  background: #6b7671; /* серый — не в сети */
+}
+.avatar.online:after {
+  background: #a9e36c; /* зелёный — в сети */
+  box-shadow: 0 0 6px rgba(169, 227, 108, 0.6);
+}
+.header-room-mark {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+}
+.header-room-mark .avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-size: 13px;
+  box-shadow: none;
+}
+.header-room-mark .avatar.online:after {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #111613;
 }

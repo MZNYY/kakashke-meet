@@ -10,7 +10,7 @@
     chatTitle: $('chatTitle'), roomSubtitle: $('roomSubtitle'), callButton: $('callButton'), messages: $('messages'),
     welcomeCard: $('welcomeCard'), composerWrap: $('composerWrap'), messageInput: $('messageInput'), sendButton: $('sendButton'), attachButton: $('attachButton'), emojiButton: $('emojiButton'), emojiPanel: $('emojiPanel'), gifButton: $('gifButton'), gifPanel: $('gifPanel'), gifSearchInput: $('gifSearchInput'), gifSearchButton: $('gifSearchButton'), gifResults: $('gifResults'),
     friendCodeDisplay: $('friendCodeDisplay'), copyFriendCodeButton: $('copyFriendCodeButton'), friendCodeInput: $('friendCodeInput'), sendFriendRequestButton: $('sendFriendRequestButton'),
-    friendRequestsList: $('friendRequestsList'), sidebarListHeading: $('sidebarListHeading'), addFriendButton: $('addFriendButton'), navFriendsButton: $('navFriendsButton'), navMessagesButton: $('navMessagesButton'),
+        friendRequestsList: $('friendRequestsList'), sidebarListHeading: $('sidebarListHeading'), addFriendButton: $('addFriendButton'), navFriendsButton: $('navFriendsButton'), navMessagesButton: $('navMessagesButton'),
     fileInput: $('fileInput'), incomingCall: $('incomingCall'), incomingName: $('incomingName'), incomingAvatar: $('incomingAvatar'),
     acceptCall: $('acceptCall'), declineCall: $('declineCall'), callBar: $('callBar'), callStatus: $('callStatus'),
     callTimer: $('callTimer'), pttButton: $('pttButton'), muteButton: $('muteButton'), hangupButton: $('hangupButton'), remoteAudio: $('remoteAudio'), micMonitorAudio: $('micMonitorAudio'), toast: $('toast'),
@@ -51,7 +51,7 @@
   };
   const params = new URLSearchParams(location.search);
   const isDesktop = Boolean(window.ryadomDesktop?.isDesktop) || params.get('desktop') === '1';
-    
+
     function readStoredObject(key, fallback) {
     try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }; }
     catch { return { ...fallback }; }
@@ -161,9 +161,34 @@ const chatPeers = new Map();
     profileUpdates: 'notifyProfileUpdates', reactions: 'notifyReactions'
   };
 
-  const rtcConfig = window.RYADOM_RTC_CONFIG || {
-    iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
+ let rtcConfig = window.RYADOM_RTC_CONFIG || {
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }
+  ]
+};
+
+async function loadRtcConfig() {
+  console.log('[RTC] Получаем TURN-серверы...');
+
+  const { data, error } = await window.supabase.functions.invoke(
+    'get-turn-credentials'
+  );
+
+  if (error) {
+    console.error('[RTC] Ошибка получения TURN:', error);
+    throw error;
+  }
+
+  if (!Array.isArray(data?.iceServers) || data.iceServers.length === 0) {
+    throw new Error('Metered не вернул список ICE-серверов');
+  }
+
+  rtcConfig = {
+    iceServers: data.iceServers
   };
+
+  console.log('[RTC] TURN-серверы успешно загружены:', rtcConfig.iceServers.length);
+}
 
     function readHistory(conversation = activeChatCode) {
     if (!conversation) return [];
@@ -299,7 +324,7 @@ if (settingsDialog) {
 
     localStorage.setItem(storage.uiScale, String(scale));
   }
-  
+
   function getAudioConstraints(settings = audioSettings) {
     const audio = {
       echoCancellation: Boolean(settings.echoCancellation),
@@ -460,16 +485,22 @@ async function initializeStartupMicrophone() {
   }
 
   function updatePeers(list) {
-    peers = list;
-    for (const peer of peers) {
-      if (peer.code && friends.some((friend) => friend.code === peer.code)) onlineFriends.set(peer.code, peer);
+  peers = list;
+
+  onlineFriends.clear();
+
+  for (const peer of peers) {
+    const code = normalizeFriendCode(peer.code);
+
+    if (
+      code &&
+      friends.some((friend) => friend.code === code) &&
+      !blocked.has(code)
+    ) {
+      onlineFriends.set(code, peer);
     }
-    renderFriendList();
-    updateChatHeader();
   }
 
-  function saveFriends() {
-  localStorage.setItem(storage.friends, JSON.stringify(friends));
   renderFriendList();
   updateChatHeader();
 }
@@ -531,7 +562,12 @@ async function initializeStartupMicrophone() {
       button.className = `person-button${activeChatCode === friend.code ? ' selected' : ''}`;
       button.type = 'button';
       button.title = `${displayName} · ${presence ? 'В сети' : 'Не в сети'}`;
-                const avatarEl = makeAvatar(displayName, presence && !friendBlocked ? 'online' : '', presence?.avatar || friend.avatar, presence?.frame || friend.frame);
+               const avatarEl = makeAvatar(
+  displayName,
+  presence && !friendBlocked ? 'online' : '',
+  presence?.avatar || friend.avatar,
+  presence?.frame || friend.frame
+);
       avatarEl.style.cursor = 'pointer';
       avatarEl.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -563,9 +599,20 @@ async function initializeStartupMicrophone() {
     }
   }
 
-  function updateChatHeader() {
+
+function updateChatHeader() {
   const friend = friends.find((item) => item.code === activeChatCode);
   const presence = activeChatCode ? onlineFriends.get(activeChatCode) : null;
+  const mark = document.querySelector('.header-room-mark');
+
+  if (mark && friend) {
+    mark.replaceChildren(makeAvatar(
+      presence?.name || friend.name || friend.code,
+      presence && !isBlocked(friend.code) ? 'online' : '',
+      presence?.avatar || friend.avatar,
+      presence?.frame || friend.frame
+    ));
+  }
 
   if (!friend) {
     els.callButton.disabled = true;
@@ -574,10 +621,41 @@ async function initializeStartupMicrophone() {
 
   els.chatTitle.textContent = presence?.name || friend.name || friend.code;
   els.roomSubtitle.textContent = '';
+  els.roomSubtitle.hidden = true;
   els.callButton.disabled = !friend.userId || !!activeCall;
 
+  let dot = document.getElementById('chatStatusDot');
+
+  if (!dot) {
+    dot = document.createElement('span');
+    dot.id = 'chatStatusDot';
+    dot.className = 'chat-status-dot';
+    els.chatTitle.after(dot);
+  }
+
+  dot.classList.toggle('online', Boolean(presence) && !isBlocked(friend.code));
+  dot.classList.toggle('blocked', isBlocked(friend.code));
+
+  updateChatStatusDot(presence, friend);
   renderChatProfilePanel();
 }
+
+
+  function updateChatStatusDot(presence, friend) {
+    const title = document.getElementById('chatTitle');
+    if (!title) return;
+
+    let dot = document.getElementById('chatStatusDot');
+    if (!dot) {
+      dot = document.createElement('span');
+      dot.id = 'chatStatusDot';
+      dot.className = 'chat-status-dot';
+      title.after(dot);
+    }
+    const blocked = friend && typeof isBlocked === 'function' && isBlocked(friend.code);
+    dot.classList.toggle('online', Boolean(presence) && !blocked);
+    dot.classList.toggle('blocked', Boolean(blocked));
+  }
 
   function plural(number, one, few, many) {
     const n = Math.abs(number) % 100;
@@ -620,6 +698,9 @@ async function initializeStartupMicrophone() {
     history = [];
     els.chatTitle.textContent = 'Друзья';
     els.roomSubtitle.textContent = 'Добавляй друзей по коду и начинай переписку';
+        els.chatTitle.textContent = 'Друзья';
+    els.roomSubtitle.hidden = true;
+    document.getElementById('chatStatusDot')?.remove();
     els.callButton.disabled = true;
     els.composerWrap.hidden = true;
     els.messages.replaceChildren(els.welcomeCard);
@@ -654,15 +735,16 @@ async function initializeStartupMicrophone() {
 }
 
   function openConversation(code) {
-    const friend = friends.find((item) => item.code === code);
-    if (!friend) return;
-    activeChatCode = code;
-    history = readHistory(code);
+     const friend = friends.find((item) => item.code === code);
+  if (!friend) return;
+  activeChatCode = code;
+  history = readHistory(code);
     els.messages.replaceChildren();
     els.composerWrap.hidden = false;
     const presence = onlineFriends.get(code);
-    els.chatTitle.textContent = presence?.name || friend.name || friend.code;
-    els.roomSubtitle.textContent = presence?.activity || (presence ? 'В сети' : 'Не в сети · сообщения доставятся при подключении');
+  els.chatTitle.textContent = presence?.name || friend.name || friend.code;
+
+    els.roomSubtitle.hidden = true;
     els.callButton.disabled = !friend.userId || !!activeCall;
     if (!history.length) {
       const empty = document.createElement('div');
@@ -675,6 +757,7 @@ async function initializeStartupMicrophone() {
     renderFriendList();
     els.messageInput.focus();
         renderChatProfilePanel();
+          updateChatStatusDot(presence, friend);
   }
 
   function addFriend(friend) {
@@ -738,10 +821,14 @@ async function initializeStartupMicrophone() {
     if (activeChatCode === code) showHome();
         chatProfilePanelEls?.panel && (chatProfilePanelEls.panel.hidden = true);
     document.querySelector('.chat-panel')?.classList.remove('with-profile-panel');
+      document.getElementById('chatStatusDot')?.remove();
 
     showToast(`${displayName} удалён из друзей`);
   }
-
+function saveFriends() {
+  localStorage.setItem(storage.friends, JSON.stringify(friends));
+  renderFriendList();
+}
     function saveBlocked() {
     localStorage.setItem(storage.blocked, JSON.stringify([...blocked]));
   }
@@ -795,7 +882,7 @@ async function initializeStartupMicrophone() {
     if (isBlocked(code)) unblockFriend(code);
     else blockFriend(code);
   }
-  
+
  async function sendFriendRequest() {
   const code = normalizeFriendCode(els.friendCodeInput.value);
 
@@ -973,7 +1060,7 @@ async function rejectFriendRequest(code) {
     const conversation = readHistory(code);
     if (packet.id && conversation.some((item) => item.id === packet.id)) return;
     const item = {
-      id: packet.id || crypto.randomUUID(), fromCode: code, fromId: packet.fromId || '', fromName: packet.fromName || code,
+      id: packet.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`(), fromCode: code, fromId: packet.fromId || '', fromName: packet.fromName || code,
       createdAt: packet.createdAt || new Date().toISOString(), text: packet.text || '', image: packet.image || '', imageName: packet.imageName || ''
     };
     conversation.push(item);
@@ -1011,7 +1098,7 @@ async function rejectFriendRequest(code) {
     if (!activeChatCode || !message || (!message.text && !message.image)) return;
     if (message.id && history.some((item) => item.id === message.id)) return;
     const item = {
-      id: message.id || crypto.randomUUID(),
+      id: message.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`(),
       fromCode: message.fromCode || (message.fromId === supabaseUserId ? myFriendCode : ''),
       fromId: message.fromId || supabaseUserId,
       fromName: message.fromName || name,
@@ -1076,13 +1163,19 @@ async function rejectFriendRequest(code) {
       bubble.textContent = item.text;
       content.append(bubble);
     }
-        if (item.reactions && Object.keys(item.reactions).length) {
+          if (item.reactions && Object.keys(item.reactions).length) {
       const reactions = document.createElement('div');
       reactions.className = 'message-reactions';
       for (const [emoji, count] of Object.entries(item.reactions)) {
-        const pill = document.createElement('span');
+        const pill = document.createElement('button');
+        pill.type = 'button';
         pill.className = 'message-reaction';
         pill.textContent = count > 1 ? `${emoji} ${count}` : emoji;
+        pill.title = 'Убрать реакцию';
+        pill.addEventListener('click', (event) => {
+          event.stopPropagation();
+          toggleHeartReaction(item.id);
+        });
         reactions.append(pill);
       }
       content.append(reactions);
@@ -1104,13 +1197,13 @@ async function rejectFriendRequest(code) {
       toolbar.append(editBtn);
     }
 
-    const reactBtn = document.createElement('button');
+       const reactBtn = document.createElement('button');
     reactBtn.type = 'button';
-    reactBtn.title = 'Реакция';
-    reactBtn.textContent = '😀';
+    reactBtn.title = 'Сердечко';
+    reactBtn.textContent = '❤️';
     reactBtn.addEventListener('click', (event) => {
       event.stopPropagation();
-      openEmojiPickerForMessage(item.id, row);
+      toggleHeartReaction(item.id);
     });
     toolbar.append(reactBtn);
 
@@ -1127,21 +1220,12 @@ async function rejectFriendRequest(code) {
       toolbar.append(deleteBtn);
     }
 
-    const more = document.createElement('button');
-    more.className = 'message-more';
-    more.type = 'button';
-    more.title = 'Действия с сообщением';
-    more.textContent = '⋯';
-    more.addEventListener('click', (event) => {
-      event.stopPropagation();
-      openMessageMenu(item.id, row);
-    });
-    toolbar.append(more);
-
     row.append(toolbar);
 
+        const nearBottom = els.messages.scrollHeight - els.messages.scrollTop - els.messages.clientHeight < 120;
     els.messages.append(row);
-    els.messages.scrollTop = els.messages.scrollHeight;
+    if (nearBottom) els.messages.scrollTop = els.messages.scrollHeight;
+
   }
   function restoreMessages() {
     if (!history.length) return;
@@ -1191,6 +1275,7 @@ async function rejectFriendRequest(code) {
       document.addEventListener('click', closeMessageMenu, { once: true });
     }, 0);
   }
+   }
 
   function positionMenuNearRow(menu, rowElement) {
     const rect = rowElement.getBoundingClientRect();
@@ -1217,21 +1302,50 @@ async function rejectFriendRequest(code) {
     });
   }
 
-  function receiveReaction(packet, code) {
+     function receiveReaction(packet, code) {
     const conversation = readHistory(code);
     const item = conversation.find((m) => m.id === packet.id);
     if (!item) return;
     if (!item.reactions) item.reactions = {};
-    item.reactions[packet.emoji] = (item.reactions[packet.emoji] || 0) + 1;
+    const delta = packet.delta === -1 ? -1 : 1;
+    const next = (item.reactions[packet.emoji] || 0) + delta;
+    if (next <= 0) delete item.reactions[packet.emoji];
+    else item.reactions[packet.emoji] = next;
     saveHistory(code, conversation);
     if (activeChatCode === code) {
+      const prevScroll = els.messages.scrollTop;
       history = conversation;
       rerenderMessages();
+      els.messages.scrollTop = prevScroll;
     }
   }
-    document.getElementById('messageMenu')?.remove();
-  }
 
+      function toggleHeartReaction(messageId) {
+    const item = history.find((m) => m.id === messageId);
+    if (!item) return;
+    if (!item.reactions) item.reactions = {};
+    const current = item.reactions['❤️'] || 0;
+
+    if (current > 0) {
+      item.reactions['❤️'] = current - 1;
+      if (item.reactions['❤️'] === 0) delete item.reactions['❤️'];
+    } else {
+      item.reactions['❤️'] = 1;
+    }
+
+    saveHistory(activeChatCode, history);
+
+    const prevScroll = els.messages.scrollTop;
+    rerenderMessages();
+    els.messages.scrollTop = prevScroll;
+
+    sendChatPacket(activeChatCode, {
+      type: 'reaction',
+      id: messageId,
+      emoji: '❤️',
+      delta: current > 0 ? -1 : 1
+    });
+  }
   function openMessageMenu(messageId, rowElement) {
     closeMessageMenu();
     const item = history.find((m) => m.id === messageId);
@@ -1406,7 +1520,7 @@ async function rejectFriendRequest(code) {
     if (!clean) return;
     const packet = {
       type: 'directMessage',
-      id: crypto.randomUUID(),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       toCode: activeChatCode,
       fromCode: myFriendCode,
       fromName: name,
@@ -1438,7 +1552,7 @@ async function rejectFriendRequest(code) {
     reader.addEventListener('load', () => {
       const packet = {
         type: 'directMessage',
-        id: crypto.randomUUID(),
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`(),
         toCode: targetCode,
         fromCode: myFriendCode,
         fromName: name,
@@ -1574,7 +1688,7 @@ async function rejectFriendRequest(code) {
     if (!activeChatCode) { showToast('Сначала выбери друга'); return; }
     const packet = {
       type: 'directMessage',
-      id: crypto.randomUUID(),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`(),
       toCode: activeChatCode,
       fromCode: myFriendCode,
       fromName: name,
@@ -1707,7 +1821,7 @@ function showToast(message) {
     els.fpMessage.disabled = false;
 
     els.friendProfile.hidden = false;
-      
+
     els.fpClose.onclick = () => {
       els.friendProfile.hidden = true;
       friendProfileCode = '';
@@ -1743,7 +1857,7 @@ function showToast(message) {
         <button id="cpCall" class="cp-btn cp-btn-primary" type="button">Позвонить</button>
       </div>
     `;
-        chatPanel.append(aside); 
+        chatPanel.append(aside);
 
     chatProfilePanelEls = {
       panel: aside,
@@ -2288,7 +2402,8 @@ async function previewNotificationSounds() {
 }
 
   async function startOutgoingCall(peer) {
-  try {
+ try {
+    await loadRtcConfig();
     await initializeStartupMicrophone();
     if (!startupMicStream) throw new Error('Микрофон недоступен');
     activeCall.localStream = startupMicStream;
@@ -2323,6 +2438,7 @@ async function previewNotificationSounds() {
 
   async function ensureIncomingPeerConnection() {
     if (!activeCall) return null;
+    await loadRtcConfig();
     if (!activeCall.localStream) {
   await initializeStartupMicrophone();
   if (!startupMicStream) throw new Error('Микрофон недоступен');
@@ -2424,7 +2540,7 @@ async function previewNotificationSounds() {
     }
         if (payload.kind === 'reject') {
       if (activeCall?.id === payload.callId) {
-        
+
         stopDialTone();
         endCall(false);
         showToast(payload.reason === 'busy' ? 'Участник сейчас занят' : 'Звонок отклонён');
@@ -2486,7 +2602,7 @@ async function previewNotificationSounds() {
     return;
   }
 
-  const callId = crypto.randomUUID();
+  const callId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   activeCall = {
     id: callId,
@@ -2637,6 +2753,7 @@ showCallBar(`Звоним ${peer.name}…`);
     els.callTimer.textContent = '00:00';
     els.callCardTimer.textContent = '00:00';
     updatePeers(peers);
+
   }
 
     function setCallStatus(status) {
@@ -2703,6 +2820,7 @@ showCallBar(`Звоним ${peer.name}…`);
     els.muteButton.title = 'Включить постоянный микрофон';
     els.muteButton.setAttribute('aria-label', 'Включить постоянный микрофон');
     els.pttButton.classList.remove('talking');
+
     updateQuickAudioButtons();
     updatePeers(peers);
     window.ryadomDesktop?.sendCallState?.({ active: false });
@@ -2875,11 +2993,77 @@ showCallBar(`Звоним ${peer.name}…`);
     }
 
     supabaseReady = true;
+        const { data: sessionData } = await client.auth.getSession();
+  const token = sessionData?.session?.access_token;
+  if (token) client.realtime.setAuth(token);
 
     console.log('[Supabase] Профиль успешно зарегистрирован:', myFriendCode);
 
     return supabaseUserId;
   }
+
+let friendPresenceChannel = null;
+
+function startFriendPresence() {
+  if (!supabaseReady || !supabaseUserId) return;
+
+  if (friendPresenceChannel) {
+    friendPresenceChannel.unsubscribe();
+    friendPresenceChannel = null;
+  }
+
+  const client = window.supabase;
+
+  friendPresenceChannel = client.channel('friend-presence', {
+    config: {
+      presence: {
+        key: supabaseUserId
+      }
+    }
+  });
+
+  friendPresenceChannel.on(
+    'presence',
+    { event: 'sync' },
+    () => {
+      const state = friendPresenceChannel.presenceState();
+      const currentPeers = [];
+
+      for (const [userId, entries] of Object.entries(state)) {
+        for (const entry of entries) {
+          currentPeers.push({
+            ...entry,
+            userId,
+            code: normalizeFriendCode(entry.code)
+          });
+        }
+      }
+
+      updatePeers(currentPeers);
+      console.log('[Presence] Статусы друзей обновлены:', currentPeers.length);
+    }
+  );
+
+  friendPresenceChannel.subscribe(async (status) => {
+    if (status === 'SUBSCRIBED') {
+      const { error } = await friendPresenceChannel.track({
+        user_id: supabaseUserId,
+        code: myFriendCode,
+        name,
+        avatar: profile.avatar || '',
+        frame: profile.frame || 'none',
+        activity: 'В сети'
+      });
+
+      if (error) {
+        console.error('[Presence] Ошибка публикации статуса:', error);
+      } else {
+        console.log('[Presence] Вы успешно появились в сети');
+      }
+    }
+  });
+}
+
   async function loadCloudFriendRequests() {
   if (!supabaseReady || !supabaseUserId) return;
 
@@ -2982,12 +3166,16 @@ function subscribeFriendRequests() {
       },
       (payload) => {
         console.log('[Supabase] Изменение заявки:', payload);
-        loadCloudFriendRequests();
+              loadCloudFriendRequests();
       }
     )
     .subscribe();
 }
 
+  window.supabase.auth.getSession().then(({ data }) => {
+    const token = data?.session?.access_token;
+    if (token) window.supabase.realtime.setAuth(token);
+  });
 function subscribeCloudSignals() {
   if (!supabaseReady || !supabaseUserId) return;
 
@@ -3015,20 +3203,14 @@ async function sendCloudSignal(recipientId, payload) {
   if (!supabaseReady || !recipientId) {
     throw new Error('Нет ID получателя или подключения Supabase');
   }
-
   const { data, error } = await window.supabase.rpc(
     'send_rtc_signal',
-    {
-      p_recipient_id: recipientId,
-      p_payload: payload
-    }
+    { p_recipient_id: recipientId, p_payload: payload }
   );
-
   if (error) {
     console.error('[P2P] Ошибка отправки сигнала:', error);
     throw error;
   }
-
   return data;
 }
 
@@ -3238,7 +3420,10 @@ async function handleCloudSignal(signalRow) {
     }
 
     const payload = signalRow.payload;
-
+console.log('[P2P DEBUG] Входящий сигнал:', {
+  sender: signalRow.sender_id,
+  kind: payload.kind
+});
     // Обработка сигналов голосового звонка
 if (payload.callSignal) {
   await handleSignal({
@@ -3316,12 +3501,11 @@ if (payload.callSignal) {
   initializeSupabase()
     .then(async () => {
   subscribeFriendRequests();
-  subscribeCloudSignals();
-
-  await loadCloudFriendRequests();
-  await loadCloudFriends();
-
-  console.log('[Supabase] Облачные друзья, заявки и P2P-сигнализация загружены');
+subscribeCloudSignals();
+await loadCloudFriendRequests();
+await loadCloudFriends();
+startFriendPresence();
+console.log('[Supabase] Облачные друзья, заявки, Presence и P2P-сигнализация загружены');
 })
     .catch((error) => {
       console.error('[Supabase] Ошибка запуска:', error);

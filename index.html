@@ -15,10 +15,6 @@
   <body>
     <main class="app-shell">
       <aside class="sidebar" aria-label="Друзья и личные сообщения">
-        <a class="brand" href="/" aria-label="Kakashke Meet, на главную">
-          <img class="brand-mark" src="/icon.png" alt="" />
-          <span class="brand-copy"><strong>Kakashke Meet</strong><small>ДЛЯ СВОИХ</small></span>
-        </a>
 
         <nav class="social-nav" aria-label="Разделы">
           <button id="navFriendsButton" class="social-nav-button active" type="button"><span>♧</span>Друзья</button>
@@ -70,7 +66,10 @@
       <section class="chat-panel" aria-label="Личная переписка">
         <header class="chat-header">
           <div class="header-room-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6a7.5 7.5 0 1 1 17-3.5Z"></path><path d="M8 11h.01M12 11h.01M16 11h.01"></path></svg></div>
-          <div class="header-copy"><h1 id="chatTitle">Друзья</h1><p id="roomSubtitle">Добавляй друзей по коду и начинай переписку</p></div>
+                    <div class="header-copy">
+            <h1 id="chatTitle">Друзья</h1>
+            <p id="roomSubtitle" hidden></p>
+          </div>
           <div class="header-actions">
             <span id="secureHint" class="secure-hint"><span></span>личная переписка</span>
             <button id="callButton" class="call-button" title="Позвонить другу" disabled>
