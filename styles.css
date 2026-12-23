@@ -30,7 +30,6 @@ html[data-theme="violet"]{--green:#c0a2ff;--green-dark:#332548;--line:rgba(223,2
 .social-nav{display:grid;gap:4px;margin:0 0 23px}.social-nav-button{height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#89968c;text-align:left;font-size:11px;font-weight:600;cursor:pointer}.social-nav-button:hover,.social-nav-button.active{background:#202923;color:#e5ece5}.social-nav-button.active{box-shadow:inset 2px 0 var(--green)}.social-nav-button>span{width:18px;text-align:center;color:var(--green);font-size:15px}.people-heading{gap:7px}.people-heading .section-label{flex:1}.add-friend-button{width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:8px;background:#222b25;color:#b7ed76;font-size:19px;cursor:pointer}.add-friend-button:hover{background:#2b3b2c}.friend-requests-list{display:grid;gap:6px;margin-bottom:8px}.friend-request-heading{padding:9px 5px 3px;color:#829087;font-size:8px;font-weight:700;letter-spacing:1px}.friend-request-row{display:flex;align-items:center;gap:5px;padding:7px 5px;border-radius:9px;background:#1a221d}.friend-request-copy{min-width:0;display:grid;gap:3px;flex:1}.friend-request-copy strong{overflow:hidden;color:#e1e9e1;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.friend-request-copy small{color:#7f8c82;font-size:8px}.friend-request-row button{width:25px;height:25px;display:grid;place-items:center;border:0;border-radius:7px;font-size:14px;cursor:pointer}.friend-request-accept{background:#2b3b2c;color:#b7ed76}.friend-request-reject{background:#302523;color:#cf9292}.friends-list-empty{padding:10px 6px;color:#77847a;font-size:10px;line-height:1.5}.friends-home{max-width:470px;padding:30px 28px}.my-friend-code{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;width:min(330px,100%);margin:22px auto 0;padding:13px 15px;border:1px solid #b7ed7626;border-radius:12px;background:#19221b;text-align:left}.my-friend-code>span{grid-column:1/-1;color:#91a681;font-size:8px;font-weight:700;letter-spacing:1.1px}.my-friend-code strong{font:700 18px Manrope,system-ui,sans-serif;letter-spacing:1.4px;color:#d9f5bf}.my-friend-code button{height:30px;padding:0 10px;border:1px solid #ffffff15;border-radius:8px;background:#252e28;color:#c5d0c6;font-size:9px;cursor:pointer}.friend-code-entry{display:flex;gap:8px;width:min(370px,100%);margin:11px auto 0}.friend-code-entry input{min-width:0;flex:1;height:39px;padding:0 11px;border:1px solid #ffffff19;border-radius:9px;outline:0;background:#111713;color:#eff4ee;font:inherit;font-size:10px}.friend-code-entry input:focus{border-color:#b7ed7660}.friend-code-entry input::placeholder{color:#6e7c71}.friend-code-entry .invite-button{margin:0;padding:0 12px;white-space:nowrap}.direct-empty-state{display:grid;place-items:center;align-content:center;gap:7px;min-height:180px;margin:auto;color:#dce7dc;text-align:center}.direct-empty-icon{display:grid;place-items:center;width:42px;height:42px;margin-bottom:4px;border:1px solid #b7ed7626;border-radius:14px;background:#1b251d;color:var(--green);font-size:19px}.direct-empty-state strong{font-size:13px}.direct-empty-state small{color:#839087;font-size:10px}
 @media(max-width:620px){.social-nav{width:100%;margin-bottom:13px}.social-nav-button{justify-content:center;width:48px;height:40px;padding:0;font-size:0}.social-nav-button>span{font-size:17px}.friends-home{padding:20px 11px}.friend-code-entry{flex-direction:column}.friend-code-entry .invite-button{height:38px;justify-content:center}.my-friend-code{padding:11px}.friend-request-row{width:100%}}
 @media(max-width:620px){.people-heading{display:flex}.people-heading>.section-label,.people-heading>.count-pill{display:none}.add-friend-button{width:34px;height:34px}}
-/* === Активный звонок: карточка в чате === */
 .active-call-card {
   display: flex;
   flex-direction: column;
@@ -85,7 +84,6 @@ html[data-theme="violet"]{--green:#c0a2ff;--green-dark:#332548;--line:rgba(223,2
 .call-card-hangup { background: #c8362f; }
 .call-card-hangup:hover { background: #d9433b; }
 
-/* === Активный звонок: панель в сайдбаре === */
 .sidebar-call-panel {
   display: flex;
   align-items: center;
@@ -147,7 +145,6 @@ html[data-theme="violet"]{--green:#c0a2ff;--green-dark:#332548;--line:rgba(223,2
 .sidebar-call-panel[hidden] {
   display: none;
 }
-/* === Кнопка удаления друга === */
 .person-button {
   position: relative;
 }
@@ -176,4 +173,679 @@ html[data-theme="violet"]{--green:#c0a2ff;--green-dark:#332548;--line:rgba(223,2
 .person-button .person-remove:hover {
   background: #c8362f;
   color: #fff;
+}
+.call-avatar,
+.sidebar-call-avatar {
+  position: relative;
+  transition: box-shadow 0.12s;
+}
+.call-avatar.speaking,
+.sidebar-call-avatar.speaking {
+  box-shadow: 0 0 0 3px #4ade80, 0 0 14px rgba(74, 222, 128, 0.55);
+}
+
+.active-call-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.call-quality {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.call-quality i {
+  display: block;
+  width: 3px;
+  background: #4ade80;
+  border-radius: 1px;
+}
+.call-quality i:nth-child(1) { height: 6px; }
+.call-quality i:nth-child(2) { height: 10px; }
+.call-quality i:nth-child(3) { height: 14px; }
+.call-quality[data-level="fair"] i { background: #facc15; }
+.call-quality[data-level="poor"] i { background: #ef4444; }
+.call-quality[data-level=""] { display: none; }
+.message-row { position: relative; }
+.message-more {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #8a9490;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.message-row:hover .message-more { opacity: 1; }
+.message-more:hover { background: rgba(255, 255, 255, 0.12); color: #e8efe9; }
+
+.message-menu {
+  position: fixed;
+  z-index: 10000;
+  background: #1a1f1c;
+  border: 1px solid #2a332e;
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.message-menu button {
+  background: transparent;
+  border: none;
+  color: #e8efe9;
+  padding: 8px 12px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.message-menu button:hover { background: #2a332e; }
+.message-menu button.danger { color: #ff8a8a; }
+.message-menu button.danger:hover { background: #3b1f1f; }
+
+.message-edit { display: flex; flex-direction: column; gap: 6px; }
+.message-edit-input {
+  background: #0f1310;
+  border: 1px solid #2a332e;
+  color: #e8efe9;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  resize: none;
+  min-height: 34px;
+  min-width: 240px;
+}
+.message-edit-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.message-edit-save, .message-edit-cancel {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  font-size: 12px;
+  cursor: pointer;
+}
+.message-edit-save { background: #4ade80; color: #0f1310; }
+.message-edit-save:hover { background: #5fe890; }
+.message-edit-cancel { background: #2a332e; color: #b8c2bd; }
+.message-edit-cancel:hover { background: #363f39; }
+.message-edited { font-size: 11px; color: #6b7671; font-style: italic; }
+.composer-gif { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
+.emoji-panel {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  margin-bottom: 8px;
+  background: #1a1f1c;
+  border: 1px solid #2a332e;
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 100;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.emoji-panel[hidden] { display: none; }
+.emoji-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.emoji-btn:hover { background: #2a332e; }
+
+.gif-panel {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  margin-bottom: 8px;
+  background: #1a1f1c;
+  border: 1px solid #2a332e;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 320px;
+  z-index: 100;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.gif-panel[hidden] { display: none; }
+.gif-search { display: flex; gap: 6px; }
+.gif-search input {
+  flex: 1;
+  background: #0f1310;
+  border: 1px solid #2a332e;
+  color: #e8efe9;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.gif-search button {
+  background: #2a332e;
+  border: none;
+  color: #e8efe9;
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.gif-search button:hover { background: #363f39; }
+.gif-results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 80px;
+}
+.gif-results img {
+  width: 100%;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.gif-results img:hover { transform: scale(1.03); }
+.gif-loading, .gif-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #8a9490;
+  font-size: 13px;
+  padding: 16px;
+}
+.composer-wrap { position: relative; }
+/* ============================================================
+   Новые элементы: звонок, друзья, сообщения, эмодзи, GIF
+   ============================================================ */
+
+/* --- Каркас: карточка звонка не сжимает чат --- */
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#messages {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.composer-wrap {
+  position: relative;
+}
+
+/* --- Карточка активного звонка в чате --- */
+.active-call-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 24px 24px;
+  background: linear-gradient(180deg, #0f1310 0%, #121815 100%);
+  border-bottom: 1px solid #1c2520;
+  flex-shrink: 0;
+}
+.active-call-card[hidden] { display: none; }
+
+.active-call-avatars {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+}
+.call-avatar {
+  width: 92px;
+  height: 92px;
+  font-size: 30px;
+  border-radius: 50%;
+  transition: outline-color 0.12s;
+}
+.call-avatar.speaking,
+.sidebar-call-avatar.speaking {
+  outline: 3px solid #4ade80;
+  outline-offset: 2px;
+}
+
+.active-call-name {
+  font-size: 19px;
+  font-weight: 600;
+  color: #e8efe9;
+  letter-spacing: 0.2px;
+}
+.active-call-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.active-call-timer {
+  font-size: 13px;
+  color: #8a9490;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Индикатор качества связи */
+.call-quality {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.call-quality i {
+  display: block;
+  width: 3px;
+  border-radius: 1px;
+  background: #4ade80;
+  transition: background 0.2s;
+}
+.call-quality i:nth-child(1) { height: 6px; }
+.call-quality i:nth-child(2) { height: 10px; }
+.call-quality i:nth-child(3) { height: 14px; }
+.call-quality[data-level="fair"] i { background: #facc15; }
+.call-quality[data-level="poor"] i { background: #ef4444; }
+.call-quality[data-level=""] { display: none; }
+
+/* Кнопки управления звонком в карточке */
+.active-call-controls {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #171c19;
+  border-radius: 22px;
+  border: 1px solid #232b26;
+}
+.call-card-btn {
+  width: 46px;
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  background: #232b26;
+  color: #e8efe9;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, transform 0.1s;
+}
+.call-card-btn:hover { background: #2c3530; }
+.call-card-btn:active { transform: scale(0.95); }
+.call-card-btn.muted { background: #3b1f1f; color: #ff8a8a; }
+.call-card-hangup { background: #c8362f; }
+.call-card-hangup:hover { background: #d9433b; }
+
+/* --- Панель звонка в сайдбаре --- */
+.sidebar-call-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 6px 8px 0;
+  background: #141a16;
+  border-radius: 12px;
+  border: 1px solid #1f2721;
+}
+.sidebar-call-panel[hidden] { display: none; }
+
+.sidebar-call-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.sidebar-call-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sidebar-call-copy strong {
+  font-size: 13px;
+  color: #e8efe9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-call-copy small {
+  font-size: 11px;
+  color: #4ade80;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-call-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.sidebar-call-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #b8c2bd;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.sidebar-call-btn:hover { background: #232b26; }
+.sidebar-call-btn.muted { color: #ff8a8a; }
+.sidebar-call-hangup { color: #ff6b6b; }
+.sidebar-call-hangup:hover { background: #3b1f1f; }
+
+/* --- Кнопка удаления друга --- */
+.person-button {
+  position: relative;
+  padding-right: 34px;
+}
+.person-button .person-copy {
+  min-width: 0;
+  overflow: hidden;
+}
+.person-button .person-remove {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgba(200, 54, 47, 0.15);
+  color: #ff8a8a;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.person-button:hover .person-remove { opacity: 1; }
+.person-button .person-remove:hover {
+  background: #c8362f;
+  color: #fff;
+}
+
+/* --- Меню действий с сообщением --- */
+.message-row {
+  position: relative;
+  padding-right: 30px;
+}
+.message-more {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #8a9490;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.message-row:hover .message-more { opacity: 1; }
+.message-more:hover { background: rgba(255, 255, 255, 0.12); color: #e8efe9; }
+
+.message-menu {
+  position: fixed;
+  z-index: 10000;
+  background: #1a1f1c;
+  border: 1px solid #2a332e;
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.message-menu button {
+  background: transparent;
+  border: none;
+  color: #e8efe9;
+  padding: 8px 12px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+.message-menu button:hover { background: #2a332e; }
+.message-menu button.danger { color: #ff8a8a; }
+.message-menu button.danger:hover { background: #3b1f1f; }
+
+/* --- Редактирование сообщения --- */
+.message-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.message-edit-input {
+  background: #0f1310;
+  border: 1px solid #2a332e;
+  color: #e8efe9;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  resize: none;
+  min-height: 34px;
+  min-width: 240px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.message-edit-input:focus { border-color: #4ade80; }
+.message-edit-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.message-edit-save,
+.message-edit-cancel {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.message-edit-save { background: #4ade80; color: #0f1310; }
+.message-edit-save:hover { background: #5fe890; }
+.message-edit-cancel { background: #2a332e; color: #b8c2bd; }
+.message-edit-cancel:hover { background: #363f39; }
+
+.message-edited {
+  font-size: 11px;
+  color: #6b7671;
+  font-style: italic;
+}
+
+/* --- Панели эмодзи и GIF в композере --- */
+.composer-gif {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.emoji-panel,
+.gif-panel {
+  position: absolute;
+  bottom: 100%;
+  left: 12px;
+  right: auto;
+  width: 420px;
+  max-width: calc(100% - 24px);
+  margin-bottom: 8px;
+  background: #1a1f1c;
+  border: 1px solid #2a332e;
+  border-radius: 12px;
+  padding: 10px;
+  z-index: 100;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.emoji-panel[hidden],
+.gif-panel[hidden] { display: none; }
+
+.emoji-panel {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.emoji-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s;
+}
+.emoji-btn:hover { background: #2a332e; }
+
+.gif-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 340px;
+}
+.gif-search {
+  display: flex;
+  gap: 6px;
+}
+.gif-search input {
+  flex: 1;
+  min-width: 0;
+  background: #0f1310;
+  border: 1px solid #2a332e;
+  color: #e8efe9;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.gif-search input:focus { border-color: #4ade80; }
+.gif-search button {
+  background: #2a332e;
+  border: none;
+  color: #e8efe9;
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+.gif-search button:hover { background: #363f39; }
+
+.gif-results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 80px;
+  padding-right: 2px;
+}
+.gif-results img {
+  width: 100%;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.12s, opacity 0.12s;
+  background: #0f1310;
+}
+.gif-results img:hover {
+  transform: scale(1.03);
+  opacity: 0.92;
+}
+.gif-loading,
+.gif-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #8a9490;
+  font-size: 13px;
+  padding: 16px;
+}
+.emoji-panel[hidden],
+.gif-panel[hidden] {
+  display: none !important;
+}
+.message-image.gif,
+.message-image {
+  max-width: 320px;
+  max-height: 320px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+}
+/* Аварийная фиксация композера */
+#composerWrap {
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+}
+#composerWrap .composer-box,
+#composerWrap .composer-note {
+  position: relative;
+}
+#emojiPanel,
+#gifPanel {
+  position: absolute !important;
+  bottom: calc(100% + 8px) !important;
+  top: auto !important;
+  left: 12px !important;
+  right: auto !important;
+  width: 420px !important;
+  max-width: calc(100% - 24px) !important;
+  z-index: 200 !important;
+  display: none !important;
+}
+#emojiPanel:not([hidden]),
+#gifPanel:not([hidden]) {
+  display: grid !important;
+}
+#gifPanel:not([hidden]) {
+  display: flex !important;
 }
