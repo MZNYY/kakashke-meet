@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101513" />
+    <meta name="description" content="Чат и голосовые звонки для своей компании." />
+    <title>Kakashke Meet — чат для своих</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.png" type="image/png" />
+    <link rel="stylesheet" href="/styles.css" />
+<script defer src="/supabase-bundle.js"></script>
+<script defer src="/app.js"></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar" aria-label="Друзья и личные сообщения">
+        <a class="brand" href="/" aria-label="Kakashke Meet, на главную">
+          <img class="brand-mark" src="/icon.png" alt="" />
+          <span class="brand-copy"><strong>Kakashke Meet</strong><small>ДЛЯ СВОИХ</small></span>
+        </a>
+
+        <nav class="social-nav" aria-label="Разделы">
+          <button id="navFriendsButton" class="social-nav-button active" type="button"><span>♧</span>Друзья</button>
+          <button id="navMessagesButton" class="social-nav-button" type="button"><span>✉</span>Личные сообщения</button>
+        </nav>
+
+        <section class="people-section">
+          <div class="people-heading"><span id="sidebarListHeading" class="section-label">ДРУЗЬЯ</span><span id="peopleCount" class="count-pill">0</span><button id="addFriendButton" class="add-friend-button" type="button" title="Добавить друга по коду" aria-label="Добавить друга">+</button></div>
+          <div id="friendRequestsList" class="friend-requests-list"></div>
+          <div id="peopleList" class="people-list"></div>
+        </section>
+
+        <div class="sidebar-bottom">
+          <div id="profileRowWrap" class="profile-row-wrap">
+            <div class="profile-popover" id="profilePopover" aria-label="Предпросмотр профиля">
+              <div id="profilePopoverBanner" class="profile-popover-banner"></div>
+              <div class="profile-popover-body">
+                <span id="profilePopoverAvatar" class="avatar profile-popover-avatar">Я</span>
+                <strong id="profilePopoverName">Гость</strong>
+                <p id="profilePopoverDescription">Добавь описание в настройках профиля.</p>
+              </div>
+            </div>
+            <div id="quickAudioPanel" class="quick-audio-panel" hidden>
+              <label for="quickMicSelect">Микрофон</label><select id="quickMicSelect" class="quick-audio-select"><option value="">По умолчанию</option></select>
+              <label for="quickOutputSelect">Наушники или динамики</label><select id="quickOutputSelect" class="quick-audio-select"><option value="">По умолчанию</option></select>
+              <label class="quick-volume-label" for="quickOutputVolume">Громкость вывода <span id="quickOutputVolumeLabel">100%</span></label>
+              <input id="quickOutputVolume" class="quick-volume" type="range" min="0" max="100" value="100" />
+            </div>
+            <div class="profile-row">
+              <button id="profileButton" class="profile-button" title="Настройки профиля">
+                <span id="myAvatar" class="avatar avatar-me">Я</span>
+                <span class="profile-copy"><strong id="myName">Гость</strong><small id="myActivityLabel">Мой профиль</small></span>
+                <svg class="edit-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19.6 7.6a2.1 2.1 0 0 0-3-3L5 16.2 4 20Z"></path></svg>
+              </button>
+              <div class="profile-quick-actions">
+                <button id="quickMicButton" class="quick-audio-button" type="button" title="Переключить микрофон" aria-label="Переключить микрофон"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"></path></svg></button>
+                <button class="quick-audio-chevron" type="button" data-open-audio-menu aria-label="Выбрать микрофон">⌄</button>
+                <button id="quickOutputButton" class="quick-audio-button" type="button" title="Переключить звук звонка" aria-label="Переключить звук звонка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"></path><rect x="3" y="12" width="5" height="8" rx="2"></rect><rect x="16" y="12" width="5" height="8" rx="2"></rect><path d="M21 19a4 4 0 0 1-4 3h-3"></path></svg></button>
+                <button class="quick-audio-chevron" type="button" data-open-audio-menu aria-label="Выбрать устройство вывода">⌄</button>
+                <button id="settingsButton" class="settings-button profile-settings-button" title="Настройки приложения" aria-label="Настройки приложения">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3.1 1.3v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3.1-1.3l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-1.3-3.1h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 1.3-3.1l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3.1-1.3v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3.1 1.3l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 1.3 3.1h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-1.3 3.1Z"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="chat-panel" aria-label="Личная переписка">
+        <header class="chat-header">
+          <div class="header-room-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6a7.5 7.5 0 1 1 17-3.5Z"></path><path d="M8 11h.01M12 11h.01M16 11h.01"></path></svg></div>
+          <div class="header-copy"><h1 id="chatTitle">Друзья</h1><p id="roomSubtitle">Добавляй друзей по коду и начинай переписку</p></div>
+          <div class="header-actions">
+            <span id="secureHint" class="secure-hint"><span></span>личная переписка</span>
+            <button id="callButton" class="call-button" title="Позвонить другу" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-1-1.6 2a14 14 0 0 1-5.4-5.4L11 11 10 6 7 3Z"></path></svg>
+              <span>Позвонить</span>
+            </button>
+          </div>
+        </header>
+
+        <section id="activeCallCard" class="active-call-card" hidden>
+          <div class="active-call-avatars">
+            <span id="callMyAvatar" class="avatar call-avatar">Я</span>
+            <span id="callPeerAvatar" class="avatar call-avatar">?</span>
+          </div>
+          <div class="active-call-name" id="callPeerName">Участник</div>
+          <div class="active-call-meta">
+            <span class="call-quality" id="callQuality" title="Качество связи"><i></i><i></i><i></i></span>
+            <span class="active-call-timer" id="callCardTimer">00:00</span>
+          </div>
+          <div class="active-call-controls">
+            <button id="callCardMic" class="call-card-btn" type="button" title="Микрофон">🎤</button>
+            <button id="callCardDeafen" class="call-card-btn" type="button" title="Заглушить звук">🎧</button>
+            <button id="callCardHangup" class="call-card-btn call-card-hangup" type="button" title="Завершить звонок">📞</button>
+          </div>
+        </section>
+
+        <div id="messages" class="messages" aria-live="polite">
+          <div id="welcomeCard" class="welcome-card friends-home">
+            <div class="welcome-orbit orbit-one"></div><div class="welcome-orbit orbit-two"></div>
+            <div class="welcome-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M25.5 14.8a9.5 9.5 0 0 1-9.5 9.5H9l-3.8 2.5v-7.6a9.5 9.5 0 1 1 20.3-4.4Z"></path><path d="M11.5 15.3h.1m4.4 0h.1m4.4 0h.1"></path></svg></div>
+            <div class="welcome-kicker">ЛИЧНОЕ ОБЩЕНИЕ</div>
+            <h2>Найди друга<br />и позвони ему</h2>
+            <p>У каждого свой код. Добавь друга — и вы сможете переписываться и созваниваться напрямую.</p>
+            <div class="my-friend-code"><span>ТВОЙ КОД</span><strong id="friendCodeDisplay">KM-XXXXXXXX</strong><button id="copyFriendCodeButton" type="button">Скопировать</button></div>
+            <div class="friend-code-entry"><input id="friendCodeInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Код друга, например KM-ABCD2345" aria-label="Код друга" /><button id="sendFriendRequestButton" class="invite-button" type="button">Добавить</button></div>
+          </div>
+        </div>
+
+        <footer id="composerWrap" class="composer-wrap" hidden>
+          <div class="composer-box">
+            <button id="attachButton" class="composer-icon" type="button" aria-label="Прикрепить изображение" title="Изображение или GIF">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
+            </button>
+            <input id="fileInput" type="file" accept="image/*,.gif" hidden />
+            <button id="emojiButton" class="composer-icon" type="button" aria-label="Эмодзи" title="Эмодзи">😀</button>
+            <button id="gifButton" class="composer-icon composer-gif" type="button" aria-label="GIF" title="GIF">GIF</button>
+            <textarea id="messageInput" rows="1" placeholder="Напишите что-нибудь…" aria-label="Сообщение"></textarea>
+            <div class="composer-end"><span class="enter-hint">Enter — отправить</span><button id="sendButton" class="send-button" aria-label="Отправить сообщение" title="Отправить">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.5-7.3L3 10.2 21 3Z"></path><path d="M10.3 13.7 21 3"></path></svg>
+            </button></div>
+          </div>
+          <div id="emojiPanel" class="emoji-panel" hidden></div>
+          <div id="gifPanel" class="gif-panel" hidden>
+            <div class="gif-search">
+              <input id="gifSearchInput" type="text" placeholder="Найти гифку…" />
+              <button id="gifSearchButton" type="button">Найти</button>
+            </div>
+            <div id="gifResults" class="gif-results"></div>
+          </div>
+          <div class="composer-note">Личная переписка доступна только тебе и этому другу.</div>
+        </footer>
+      </section>
+    </main>
+
+    <div id="incomingCall" class="call-overlay" hidden>
+      <div class="call-dialog">
+        <div class="call-pulse"><span></span><span></span><span></span></div>
+        <div id="incomingAvatar" class="avatar incoming-avatar">?</div>
+        <div class="incoming-label">ВХОДЯЩИЙ ЗВОНОК</div>
+        <h2 id="incomingName">Друг звонит</h2>
+        <p>Личный голосовой звонок</p>
+        <div class="call-dialog-actions"><button id="declineCall" class="decline-button">Отклонить</button><button id="acceptCall" class="accept-button"><span>↗</span> Ответить</button></div>
+      </div>
+    </div>
+
+    <div id="callBar" class="call-bar" hidden>
+      <div class="call-live-dot"></div><span id="callStatus">Звонок…</span><span id="callTimer" class="call-timer">00:00</span>
+      <button id="pttButton" class="ptt-button" title="Зажмите, чтобы говорить"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"></path></svg><span>Зажми, чтобы говорить</span></button>
+      <span class="mic-shortcut">Ctrl+Alt+F8 — микрофон</span>
+      <button id="muteButton" class="mute-button" title="Выключить микрофон" aria-label="Выключить микрофон"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"></path></svg></button>
+      <button id="hangupButton" class="hangup-button" title="Завершить звонок" aria-label="Завершить звонок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c4.7-4.2 13.3-4.2 18 0l-2.6 4.1-4-1.3-.5-2.3a12 12 0 0 0-3.8 0l-.5 2.3-4 1.3L3 14.5Z"></path></svg></button>
+    </div>
+
+    <div id="settingsOverlay" class="settings-overlay" hidden>
+      <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <button id="closeSettings" class="settings-close" type="button" aria-label="Закрыть">×</button>
+        <aside class="settings-nav">
+          <div class="settings-brand"><img class="brand-mark" src="/icon.png" alt="" /><span><strong>Kakashke Meet</strong><small>НАСТРОЙКИ</small></span></div>
+          <button class="settings-tab active" data-settings-tab="audio" type="button"><span>◖</span> Голос и видео</button>
+          <button class="settings-tab" data-settings-tab="profile" type="button"><span>◎</span> Мой профиль</button>
+          <button class="settings-tab" data-settings-tab="appearance" type="button"><span>◐</span> Внешний вид</button>
+          <button class="settings-tab" data-settings-tab="activity" type="button"><span>⌘</span> Активность</button>
+          <button class="settings-tab" data-settings-tab="notifications" type="button"><span>♧</span> Уведомления</button>
+        </aside>
+        <div class="settings-main">
+          <div class="settings-scroll">
+            <div class="settings-kicker" id="settingsKicker">ГОЛОСОВОЙ ЧАТ</div>
+            <h2 id="settingsTitle">Голос и видео</h2>
+
+            <section class="settings-pane active" data-settings-pane="audio">
+              <p class="settings-intro">Выбери устройства и обработку звука для звонков.</p>
+              <label for="micDeviceSelect">Микрофон</label>
+              <select id="micDeviceSelect" class="settings-select"><option value="">Системный микрофон по умолчанию</option></select>
+              <label for="speakerDeviceSelect">Динамики или наушники</label>
+              <select id="speakerDeviceSelect" class="settings-select"><option value="">Системное устройство по умолчанию</option></select>
+              <button id="refreshAudioDevices" class="settings-secondary" type="button">Разрешить доступ и обновить устройства</button>
+              <div class="settings-toggle-list">
+                <label class="settings-toggle"><span><strong>Шумоподавление</strong><small>Ослабляет шум клавиатуры и вентилятора</small></span><input id="noiseSuppressionInput" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Подавление эха</strong><small>Снижает возврат звука из динамиков в микрофон</small></span><input id="echoCancellationInput" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Автоматическая громкость микрофона</strong><small>Выравнивает тихую и громкую речь</small></span><input id="autoGainInput" type="checkbox" checked /><i></i></label>
+              </div>
+              <div class="mic-test-card"><div><strong>Проверка микрофона</strong><small id="micTestStatus">Нажми и скажи пару слов</small></div><div class="mic-meter"><span id="micMeterFill"></span></div><button id="micTestButton" class="settings-secondary" type="button">Проверить</button></div>
+              <p class="settings-note">Во время проверки ты будешь слышать микрофон через выбранное устройство вывода. Надень наушники, чтобы избежать эха.</p>
+              <p class="settings-note">Шумоподавление и подавление эха зависят от поддержки аудиоустройств и применяются к микрофону во время звонка.</p>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="profile">
+              <p class="settings-intro">Настрой, как ты выглядишь для друзей.</p>
+              <div class="profile-upload-row"><button id="avatarUploadButton" class="settings-secondary" type="button">Выбрать аватар</button><input id="avatarFileInput" type="file" accept="image/*" hidden /><button id="avatarRemoveButton" class="settings-link" type="button">Убрать</button></div>
+              <label for="profileNameInput">Никнейм</label><input id="profileNameInput" class="settings-input" type="text" maxlength="28" autocomplete="nickname" />
+              <label for="profileDescriptionInput">Описание профиля</label><textarea id="profileDescriptionInput" class="settings-textarea" rows="3" maxlength="180" placeholder="Пара слов о себе…"></textarea>
+              <div class="settings-two-cols"><div><label for="profileEmailInput">Электронная почта</label><input id="profileEmailInput" class="settings-input" type="email" autocomplete="email" placeholder="name@example.com" /></div><div><label for="profilePhoneInput">Номер телефона</label><input id="profilePhoneInput" class="settings-input" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00" /></div></div>
+              <div class="profile-local-note">Почта и телефон пока сохраняются только на этом компьютере. Подтверждение и привязка аккаунта требуют серверной системы учётных записей.</div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="appearance">
+              <p class="settings-intro">Настрой окно и посмотри на профиль до сохранения.</p>
+              <div class="profile-banner-preview banner-forest" id="profileBannerPreview"><div id="profileAvatarPreview" class="avatar profile-avatar-preview">Я</div><span id="profileNamePreview">Гость</span></div>
+              <div class="appearance-tabs" role="tablist" aria-label="Персонализация">
+                <button class="appearance-tab active" data-personal-tab="theme" type="button">Цвет окна</button>
+                <button class="appearance-tab" data-personal-tab="banner" type="button">Баннер профиля</button>
+                <button class="appearance-tab" data-personal-tab="frame" type="button">Рамка аватара</button>
+              </div>
+              <div class="appearance-pane active" data-personal-pane="theme">
+                <p class="settings-subintro">Цвет кнопок, подсветки и акцентов приложения.</p>
+                <div class="theme-options">
+                  <label class="theme-choice"><input type="radio" name="themeChoice" value="forest" /><span class="theme-swatch forest-swatch"></span><strong>Лес</strong></label>
+                  <label class="theme-choice"><input type="radio" name="themeChoice" value="ocean" /><span class="theme-swatch ocean-swatch"></span><strong>Океан</strong></label>
+                  <label class="theme-choice"><input type="radio" name="themeChoice" value="violet" /><span class="theme-swatch violet-swatch"></span><strong>Сумерки</strong></label>
+                </div>
+              <div class="ui-scale-setting">
+  <div class="ui-scale-heading">
+    <strong>Масштаб интерфейса</strong>
+    <span id="uiScaleValue">100%</span>
+  </div>
+  <input id="uiScaleRange" type="range" min="80" max="130" step="5" value="100" />
+  <p class="settings-note">Настрой размер элементов приложения от 80% до 130%.</p>
+</div>
+                <div class="locked-customization"><span class="locked-icon">▣</span><span><strong>Значки приложения</strong><small>Пользовательские значки доступны по подписке</small></span><button type="button" disabled>Закрыто</button></div>
+              </div>
+              <div class="appearance-pane" data-personal-pane="banner">
+                <p class="settings-subintro">Выбери готовый фон или загрузи своё изображение.</p>
+                <label for="profileBannerSelect">Стиль баннера</label><select id="profileBannerSelect" class="settings-select"><option value="forest">Лесной свет</option><option value="aurora">Северное сияние</option><option value="sunset">Закат</option><option value="ocean">Океан</option><option value="violet">Лиловый</option></select>
+                <div class="profile-upload-row"><button id="bannerUploadButton" class="settings-secondary" type="button">Загрузить фотографию</button><input id="bannerFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden /><button id="bannerRemoveButton" class="settings-link" type="button">Убрать фотографию</button></div>
+                <p class="settings-note">Фотография обрезается под широкий баннер и сохраняется на этом компьютере.</p>
+              </div>
+              <div class="appearance-pane" data-personal-pane="frame">
+                <p class="settings-subintro">Посмотри, как рамка будет смотреться вокруг аватара.</p>
+                <label for="profileFrameSelect">Рамка аватара</label><select id="profileFrameSelect" class="settings-select"><option value="none">Без рамки</option><option value="glow">Мягкое свечение</option><option value="gold">Золотая</option><option value="orbit">Орбита</option></select>
+              </div>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="activity">
+              <p class="settings-intro">Название игры можно определять на этом компьютере автоматически или указать вручную.</p>
+              <label class="settings-toggle activity-toggle"><span><strong>Показывать активность</strong><small>Передавать статус друзьям</small></span><input id="activityEnabledInput" type="checkbox" /><i></i></label>
+              <label class="settings-toggle"><span><strong>Автоматически определять игру</strong><small>Использовать игру из библиотек Steam, Epic, Xbox, EA, Ubisoft и других</small></span><input id="activityAutoDetectInput" type="checkbox" checked /><i></i></label>
+              <label for="activityInput">Статус вручную, если игра не найдена</label><input id="activityInput" class="settings-input" type="text" maxlength="60" placeholder="Например: Minecraft" />
+              <p class="settings-note">Определение работает в приложении Windows. Название игры передаётся участникам только при включённом показе активности.</p>
+            </section>
+
+            <section class="settings-pane" data-settings-pane="notifications">
+              <p class="settings-intro">Выбери звуки и события, о которых приложение будет сообщать.</p>
+              <div id="notificationOverview" class="notification-overview"><span class="notification-overview-icon">♧</span><span><strong>Обзор уведомлений</strong><small>Параметры будут применяться к новым событиям</small></span><b id="notificationOverviewStatus">Звуки включены</b></div>
+              <label for="notificationSoundPack">Набор звуков</label><select id="notificationSoundPack" class="settings-select"><option value="winter">Зима</option><option value="classic">Классика</option></select>
+              <button id="previewNotificationSounds" class="settings-secondary notification-preview-button" type="button">Прослушать звуки набора</button>
+              <div class="settings-toggle-list">
+                <label class="settings-toggle"><span><strong>Новые сообщения</strong><small>Звук личных и общих сообщений</small></span><input id="notifyNewMessages" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Новые сообщения в открытой переписке</strong><small>Пока эта беседа открыта</small></span><input id="notifyCurrentChannel" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Входящий звонок</strong><small>Звуковой сигнал при вызове</small></span><input id="notifyIncomingCall" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Отключить все звуки</strong><small>Временно заглушить звуковые уведомления</small></span><input id="notifyMuteAll" type="checkbox" /><i></i></label>
+              </div>
+              <div class="settings-toggle-list notification-desktop-list">
+                <label class="settings-toggle"><span><strong>Уведомления на рабочем столе</strong><small>Показывать системные карточки поверх других окон</small></span><input id="notifyDesktop" type="checkbox" /><i></i></label>
+                <label class="settings-toggle"><span><strong>Мигать на панели задач</strong><small>Подсвечивать значок, когда окно свёрнуто</small></span><input id="notifyTaskbar" type="checkbox" checked /><i></i></label>
+              </div>
+              <h3 class="notification-section-title">События</h3>
+              <div class="settings-toggle-list">
+                <label class="settings-toggle"><span><strong>Знакомые начинают стрим</strong><small>Когда друзья запускают трансляцию</small></span><input id="notifyStreams" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Годовщина дружбы</strong><small>Напоминание о важной дате</small></span><input id="notifyAnniversary" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Друзья появились в сети</strong><small>Когда знакомые подключаются</small></span><input id="notifyFriendsOnline" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>События сообщества</strong><small>Запланированные события на сервере</small></span><input id="notifyServerEvents" type="checkbox" checked /><i></i></label>
+                <label class="settings-toggle"><span><strong>Обновления профилей друзей</strong><small>Новый аватар, баннер или описание</small></span><input id="notifyProfileUpdates" type="checkbox" /><i></i></label>
+                <label class="settings-toggle"><span><strong>Реакции на мои сообщения</strong><small>Когда кто-то реагирует на сообщение</small></span><input id="notifyReactions" type="checkbox" checked /><i></i></label>
+              </div>
+              <p class="settings-note">Событийные переключатели сохраняются, а уведомления друзей и серверов начнут работать после появления этих разделов в приложении.</p>
+
+          </div>
+          <div class="settings-actions"><span id="settingsSaveHint" class="settings-save-hint"></span><button id="cancelSettings" class="settings-cancel" type="button">Закрыть</button><button id="saveSettingsButton" class="settings-save" type="button">Сохранить</button></div>
+        </div>
+      </section>
+    </div>
+       <div id="friendProfile" class="friend-profile-overlay" hidden>
+      <div class="friend-profile" role="dialog" aria-modal="true" aria-labelledby="fpName">
+        <button id="fpClose" class="fp-close" type="button" aria-label="Закрыть">×</button>
+        <div id="fpBanner" class="fp-banner"></div>
+        <div class="fp-body">
+          <span id="fpAvatar" class="avatar fp-avatar">?</span>
+          <div class="fp-head">
+            <h3 id="fpName">Имя</h3>
+            <span id="fpStatus" class="fp-status">Не в сети</span>
+          </div>
+          <p id="fpDescription" class="fp-description">Нет описания.</p>
+          <div class="fp-code-row">
+            <span>КОД ДРУГА</span>
+            <strong id="fpCode">KM-XXXXXXXX</strong>
+          </div>
+          <div class="fp-actions">
+            <button id="fpCall" type="button" class="fp-btn fp-btn-primary">Позвонить</button>
+            <button id="fpMessage" type="button" class="fp-btn">Написать</button>
+            <button id="fpBlock" type="button" class="fp-btn fp-btn-danger">Заблокировать</button>
+            <button id="fpRemove" type="button" class="fp-btn fp-btn-danger">Удалить из друзей</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="appDialog" class="app-dialog-overlay" hidden>
+      <div class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+        <div class="app-dialog-icon" id="appDialogIcon">?</div>
+        <h3 id="appDialogTitle">Подтверждение</h3>
+        <p id="appDialogText">Вы уверены?</p>
+        <div class="app-dialog-actions">
+          <button id="appDialogCancel" type="button" class="app-dialog-cancel">Отмена</button>
+          <button id="appDialogConfirm" type="button" class="app-dialog-confirm">Подтвердить</button>
+        </div>
+      </div>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <audio id="remoteAudio" autoplay playsinline></audio>
+    <audio id="micMonitorAudio" autoplay playsinline></audio>
+  </body>
+</html>

@@ -8,6 +8,7 @@ const { pathToFileURL } = require('node:url');
 
 let mainWindow;
 let callWindow = null;
+let currentCallState = null;
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -160,6 +161,7 @@ function createWindow() {
     minWidth: 850,
     minHeight: 590,
     show: false,
+ fullscreenwindow: true,
     backgroundColor: '#101513',
     autoHideMenuBar: true,
     title: 'Kakashke Meet',
@@ -173,7 +175,10 @@ function createWindow() {
     }
   });
 
-  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.once('ready-to-show', () => {
+  mainWindow.maximize();
+  mainWindow.show();
+});
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith('ryadom://app/')) event.preventDefault();
@@ -228,7 +233,13 @@ mainWindow.webContents.on('did-finish-load', () => {
     }
   });
 
-  callWindow.once('ready-to-show', () => callWindow.show());
+  callWindow.once('ready-to-show', () => {
+    callWindow.show();
+
+    if (currentCallState) {
+      callWindow.webContents.send('ryadom:call-state', currentCallState);
+    }
+  });
   callWindow.loadURL('ryadom://app/desktop/call.html');
 
   callWindow.on('closed', () => {
@@ -254,6 +265,9 @@ app.whenReady().then(() => {
 
     ipcMain.on('ryadom:call-state', (event, state) => {
     if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return;
+
+    currentCallState = state;
+
     if (!callWindow || callWindow.isDestroyed()) return;
     callWindow.webContents.send('ryadom:call-state', state);
   });

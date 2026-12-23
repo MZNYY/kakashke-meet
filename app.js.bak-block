@@ -264,6 +264,24 @@ const chatPeers = new Map();
     return { audio, video: false };
   }
 
+    async function initializeStartupMicrophone() {
+    if (startupMicStream?.getAudioTracks().some((track) => track.readyState === 'live')) {
+      return;
+    }
+
+    try {
+      startupMicStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+
+      startupMicStream.getAudioTracks().forEach((track) => {
+        track.enabled = false;
+      });
+
+      console.log('[Audio] Постоянный микрофон готов');
+    } catch (error) {
+      console.warn('[Audio] Не удалось запустить микрофон:', error);
+    }
+  }
+
   function getAudioSettingsFromControls() {
     return {
       inputId: els.micDeviceSelect.value,

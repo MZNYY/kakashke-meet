@@ -625,6 +625,8 @@ async function initializeStartupMicrophone() {
     els.messages.replaceChildren(els.welcomeCard);
     els.welcomeCard.hidden = false;
     renderFriendList();
+        chatProfilePanelEls?.panel && (chatProfilePanelEls.panel.hidden = true);
+    document.querySelector('.chat-panel')?.classList.remove('with-profile-panel');
     if (focusAdd) els.friendCodeInput.focus();
   }
 
@@ -1741,8 +1743,7 @@ function showToast(message) {
         <button id="cpCall" class="cp-btn cp-btn-primary" type="button">Позвонить</button>
       </div>
     `;
-        chatPanel.append(aside);
-            initProfilePanelResize(aside);
+        chatPanel.append(aside); 
 
     chatProfilePanelEls = {
       panel: aside,
@@ -1767,6 +1768,52 @@ function showToast(message) {
       if (peer) startCall(peer);
     });
 
+  }
+
+    const SIDEBAR_WIDTH_KEY = 'kakashke-sidebar-width';
+
+  function initSidebarResize() {
+    const shell = document.querySelector('.app-shell');
+    if (!shell || document.getElementById('sidebarResizer')) return;
+
+    const saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY) || 0);
+    if (saved >= 180 && saved <= 480) {
+      shell.style.setProperty('--sidebar-width', `${saved}px`);
+    }
+
+    const resizer = document.createElement('div');
+    resizer.id = 'sidebarResizer';
+    resizer.className = 'sidebar-resizer';
+    shell.append(resizer);
+
+    let startX = 0;
+    let startWidth = 0;
+
+    const onMove = (event) => {
+      const dx = event.clientX - startX;
+      const next = Math.max(180, Math.min(480, startWidth + dx));
+      shell.style.setProperty('--sidebar-width', `${next}px`);
+    };
+
+    const onUp = () => {
+      resizer.classList.remove('dragging');
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      const current = parseInt(getComputedStyle(shell).getPropertyValue('--sidebar-width'), 10);
+      if (Number.isFinite(current)) {
+        localStorage.setItem(SIDEBAR_WIDTH_KEY, String(current));
+      }
+    };
+
+    resizer.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      startX = event.clientX;
+      startWidth = document.querySelector('.sidebar').getBoundingClientRect().width;
+      resizer.classList.add('dragging');
+      resizer.setPointerCapture?.(event.pointerId);
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+    });
   }
 
    const CHAT_WIDTH_KEY = 'kakashke-chat-width';
@@ -1817,6 +1864,11 @@ function showToast(message) {
     if (!chatProfilePanelEls) return;
     const { panel, banner, avatar, name, code, status, description, call } = chatProfilePanelEls;
     const chatPanel = document.querySelector('.chat-panel');
+        const saved = Number(localStorage.getItem(CHAT_WIDTH_KEY) || 0);
+    if (saved >= 240) {
+      chatPanel.style.setProperty('--chat-width', `${saved}px`);
+      chatPanel.style.setProperty('grid-template-columns', 'var(--chat-width) 260px');
+    }
 
 if (activeCall) {
   panel.hidden = true;
@@ -3260,6 +3312,7 @@ if (payload.callSignal) {
 }
  function init() {
   setupChatProfilePanel();
+  initSidebarResize();
   initializeSupabase()
     .then(async () => {
   subscribeFriendRequests();
