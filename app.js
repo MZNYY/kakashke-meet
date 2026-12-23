@@ -14,6 +14,8 @@
     fileInput: $('fileInput'), incomingCall: $('incomingCall'), incomingName: $('incomingName'), incomingAvatar: $('incomingAvatar'),
     acceptCall: $('acceptCall'), declineCall: $('declineCall'), callBar: $('callBar'), callStatus: $('callStatus'),
     callTimer: $('callTimer'), pttButton: $('pttButton'), muteButton: $('muteButton'), hangupButton: $('hangupButton'), remoteAudio: $('remoteAudio'), micMonitorAudio: $('micMonitorAudio'), toast: $('toast'),
+    activeCallCard: $('activeCallCard'), callMyAvatar: $('callMyAvatar'), callPeerAvatar: $('callPeerAvatar'), callPeerName: $('callPeerName'), callCardTimer: $('callCardTimer'), callCardMic: $('callCardMic'), callCardDeafen: $('callCardDeafen'), callCardHangup: $('callCardHangup'),
+    sidebarCallPanel: $('sidebarCallPanel'), sidebarCallAvatar: $('sidebarCallAvatar'), sidebarCallName: $('sidebarCallName'), sidebarCallStatus: $('sidebarCallStatus'), sidebarCallMic: $('sidebarCallMic'), sidebarCallDeafen: $('sidebarCallDeafen'), sidebarCallHangup: $('sidebarCallHangup'),
     settingsButton: $('settingsButton'), settingsOverlay: $('settingsOverlay'), settingsTitle: $('settingsTitle'), settingsKicker: $('settingsKicker'), settingsSaveHint: $('settingsSaveHint'),
     closeSettings: $('closeSettings'), cancelSettings: $('cancelSettings'), saveSettingsButton: $('saveSettingsButton'),
     micDeviceSelect: $('micDeviceSelect'), speakerDeviceSelect: $('speakerDeviceSelect'), refreshAudioDevices: $('refreshAudioDevices'),
@@ -34,15 +36,34 @@
   const params = new URLSearchParams(location.search);
   const isDesktop = Boolean(window.ryadomDesktop?.isDesktop) || params.get('desktop') === '1';
     
-  function readHistory(conversation = activeChatCode) {
-  if (!conversation) return [];
-  
-}
+    function readStoredObject(key, fallback) {
+    try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }; }
+    catch { return { ...fallback }; }
+  }
 
-function saveHistory(conversation = activeChatCode, items = history) {
-  if (!conversation) return;
+  function readStoredArray(key) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(value) ? value : [];
+    } catch {
+      return [];
+    }
+  }
 
-}
+  function readHistory(conversation = activeChatCode || room) {
+    try { return JSON.parse(localStorage.getItem(storage.history(conversation)) || '[]').slice(-80); }
+    catch { return []; }
+  }
+
+  function saveHistory(conversation = activeChatCode || room, items = history) {
+    try {
+      localStorage.setItem(storage.history(conversation), JSON.stringify(items.slice(-80)));
+    } catch {
+      const reduced = items.slice(-35);
+      if (conversation === activeChatCode) history = reduced;
+      try { localStorage.setItem(storage.history(conversation), JSON.stringify(reduced)); } catch {}
+    }
+  }
 
   const friendCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   function makeFriendCode() {
@@ -948,6 +969,12 @@ function setupUpdaterUi() {
     els.toast.style.zIndex = '99999';
   });
 }
+function showToast(message) {
+  els.toast.textContent = message;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
+}
 
   function playNotificationSound(kind) {
     const settingForSound = {
@@ -1459,7 +1486,7 @@ endCall(true);
     const invite = pendingIncoming;
     pendingIncoming = null;
     els.incomingCall.hidden = true;
-    activeCall = { id: invite.id, peerId: invite.peerId, peerName: invite.peerName, initiator: false, pc: null, localStream: null, pendingIce: [], timer: null, startedAt: null };
+    activeCall = { id: invite.id, peerId: invite.peerId, peerCode: invite.peerCode, peerName: invite.peerName, initiator: false, pc: null, localStream: null, pendingIce: [], timer: null, startedAt: null };
     showCallBar(`Соединяемся с ${invite.peerName}…`);
     signal(invite.peerId, { kind: 'accept', callId: invite.id });
   }
@@ -1470,19 +1497,74 @@ endCall(true);
     els.incomingCall.hidden = true;
   }
 
+    function getCallPeerInfo() {
+    if (!activeCall) return { name: 'Участник', avatar: '', frame: 'none', code: '' };
+    const friend = friends.find((f) => f.userId === activeCall.peerId)
+      || friends.find((f) => f.code === activeCall.peerCode);
+    const presence = activeCall.peerCode ? onlineFriends.get(activeCall.peerCode) : null;
+    return {
+      name: activeCall.peerName || presence?.name || friend?.name || 'Участник',
+      avatar: presence?.avatar || friend?.avatar || '',
+      frame: presence?.frame || friend?.frame || 'none',
+      code: activeCall.peerCode || friend?.code || ''
+    };
+  }
+
+  function renderActiveCallUi() {
+    if (!activeCall) return;
+    const info = getCallPeerInfo();
+    setProfileAvatar(els.callMyAvatar, profile.avatar, name, profile.frame);
+    setProfileAvatar(els.callPeerAvatar, info.avatar, info.name, info.frame);
+    els.callPeerName.textContent = info.name;
+    setProfileAvatar(els.sidebarCallAvatar, info.avatar, info.name, info.frame);
+    els.sidebarCallName.textContent = info.name;
+    updateCallMuteUi();
+  }
+
+  function updateCallMuteUi() {
+    if (!els.callCardMic) return;
+    const micMuted = !micOverride;
+    els.callCardMic.classList.toggle('muted', micMuted);
+    els.sidebarCallMic.classList.toggle('muted', micMuted);
+    els.callCardDeafen.classList.toggle('muted', outputMuted);
+    els.sidebarCallDeafen.classList.toggle('muted', outputMuted);
+  }
+
   function showCallBar(status) {
-    els.callBar.hidden = false;
+    els.activeCallCard.hidden = false;
+    els.sidebarCallPanel.hidden = false;
+    renderActiveCallUi();
     setCallStatus(status);
     els.callTimer.textContent = '00:00';
+    els.callCardTimer.textContent = '00:00';
     updatePeers(peers);
   }
 
-  function setCallStatus(status) { els.callStatus.textContent = status; }
+    function setCallStatus(status) {
+    els.callStatus.textContent = status;
+    if (els.sidebarCallStatus) els.sidebarCallStatus.textContent = status;
+    syncCallWindow();
+  }
 
-  function updateCallTimer() {
+  function syncCallWindow() {
+  if (!activeCall || !window.ryadomDesktop?.sendCallState) return;
+
+  window.ryadomDesktop.sendCallState({
+    active: true,
+    name: activeCall.peerName || 'Участник',
+    status: els.callStatus.textContent,
+    timer: els.callTimer.textContent,
+    muted: !micOverride
+  });
+}
+
+    function updateCallTimer() {
     if (!activeCall?.startedAt) return;
     const seconds = Math.floor((Date.now() - activeCall.startedAt) / 1000);
-    els.callTimer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    const text = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    els.callTimer.textContent = text;
+    if (els.callCardTimer) els.callCardTimer.textContent = text;
+    syncCallWindow();
   }
 
   function endCall(notifyPeer = true) {
@@ -1505,20 +1587,24 @@ endCall(true);
       call.pc.ontrack = null;
       try { call.pc.close(); } catch { /* already closed */ }
     }
-    activeCall = null;
+        activeCall = null;
     pushToTalkPressed = false;
     micOverride = false;
     els.remoteAudio.srcObject = null;
     els.callBar.hidden = true;
+    els.activeCallCard.hidden = true;
+    els.sidebarCallPanel.hidden = true;
+    window.ryadomDesktop?.sendCallState?.({ active: false });
     els.muteButton.classList.remove('muted');
     els.muteButton.title = 'Включить постоянный микрофон';
     els.muteButton.setAttribute('aria-label', 'Включить постоянный микрофон');
     els.pttButton.classList.remove('talking');
     updateQuickAudioButtons();
     updatePeers(peers);
+    window.ryadomDesktop?.sendCallState?.({ active: false });
   }
 
-  function syncMicState() {
+    function syncMicState() {
     const enabled = micOverride || pushToTalkPressed;
     activeCall?.localStream?.getAudioTracks().forEach((track) => { track.enabled = enabled; });
     els.muteButton.classList.toggle('muted', !micOverride);
@@ -1527,6 +1613,7 @@ endCall(true);
     els.muteButton.setAttribute('aria-label', micOverride ? 'Выключить постоянный микрофон' : 'Включить постоянный микрофон');
     els.pttButton.classList.toggle('talking', pushToTalkPressed);
     updateQuickAudioButtons();
+    updateCallMuteUi();
   }
 
   function updateQuickAudioButtons() {
@@ -1566,15 +1653,26 @@ endCall(true);
     showToast('Устройство вывода выбрано');
   }
 
-  function setOutputMuted(value) {
+    function setOutputMuted(value) {
     outputMuted = Boolean(value);
     localStorage.setItem(storage.outputMuted, String(outputMuted));
     applyAudioOutput();
+    updateCallMuteUi();
   }
 
   function toggleOutputMute() {
     playUiSound(outputMuted ? 'outputOn' : 'outputOff');
     setOutputMuted(!outputMuted);
+  }
+
+    function toggleDeafen() {
+    const nextDeafened = !outputMuted;
+    outputMuted = nextDeafened;
+    micOverride = !nextDeafened;
+    localStorage.setItem(storage.outputMuted, String(outputMuted));
+    applyAudioOutput();
+    syncMicState();
+    showToast(nextDeafened ? 'Звук и микрофон выключены' : 'Звук и микрофон включены');
   }
 
   function toggleMute() {
@@ -1752,26 +1850,27 @@ async function loadCloudFriends() {
   renderFriendList();
   console.log('[Supabase] Список друзей обновлён');
 }
-const supabaseChannels = new Map();
+function subscribeFriendRequests() {
+  if (!supabaseReady || !supabaseUserId) return;
 
-const channel = window.supabase
-  .channel('friend-requests-' + supabaseUserId)
-  .on(
-    'postgres_changes',
-    {
-      event: '*',
-      schema: 'public',
-      table: 'friend_requests',
-      filter: 'recipient_id=eq.' + supabaseUserId
-    },
-    (payload) => {
-      console.log('[Supabase] Изменение заявки:', payload);
-      loadCloudFriendRequests();
-    }
-  )
-  .subscribe();
+  window.supabase
+    .channel('friend-requests-' + supabaseUserId)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'friend_requests',
+        filter: 'recipient_id=eq.' + supabaseUserId
+      },
+      (payload) => {
+        console.log('[Supabase] Изменение заявки:', payload);
+        loadCloudFriendRequests();
+      }
+    )
+    .subscribe();
+}
 
-supabaseChannels.set(key, channel);
 function subscribeCloudSignals() {
   if (!supabaseReady || !supabaseUserId) return;
 
@@ -2126,7 +2225,20 @@ if (payload.callSignal) {
       const peer = getCallTarget();
       if (peer) startCall(peer);
     });
+
+    els.callCardMic.addEventListener('click', toggleMute);
+    els.callCardDeafen.addEventListener('click', toggleDeafen);
+    els.callCardHangup.addEventListener('click', () => endCall(true));
+    els.sidebarCallMic.addEventListener('click', toggleMute);
+    els.sidebarCallDeafen.addEventListener('click', toggleDeafen);
+    els.sidebarCallHangup.addEventListener('click', () => endCall(true));
     els.acceptCall.addEventListener('click', acceptIncoming);
+window.ryadomDesktop?.onCallAction?.((action) => {
+  if (action === 'mute') toggleMute();
+  if (action === 'hangup') endCall(true);
+  if (action === 'accept') acceptIncoming();
+if (action === 'decline') declineIncoming();
+});
     els.declineCall.addEventListener('click', declineIncoming);
     els.hangupButton.addEventListener('click', () => endCall(true));
     els.muteButton.addEventListener('click', toggleMute);

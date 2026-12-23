@@ -7,6 +7,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 let mainWindow;
+let callWindow = null;
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -200,6 +201,40 @@ mainWindow.webContents.on('did-finish-load', () => {
       return false;
     }
   });
+  function createCallWindow() {
+  if (callWindow && !callWindow.isDestroyed()) {
+    callWindow.show();
+    callWindow.focus();
+    return;
+  }
+
+  callWindow = new BrowserWindow({
+    width: 380,
+    height: 300,
+    minWidth: 340,
+    minHeight: 260,
+    resizable: true,
+    show: false,
+    backgroundColor: '#101513',
+    autoHideMenuBar: true,
+    title: 'Kakashke Meet — Звонок',
+    icon: path.join(appRoot, 'icon.ico'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true
+    }
+  });
+
+  callWindow.once('ready-to-show', () => callWindow.show());
+  callWindow.loadURL('ryadom://app/desktop/call.html');
+
+  callWindow.on('closed', () => {
+    callWindow = null;
+  });
+}
 
   ipcMain.handle('ryadom:install-update', (event) => {
     if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return false;
@@ -209,6 +244,26 @@ mainWindow.webContents.on('did-finish-load', () => {
     return true;
   });
 app.whenReady().then(() => {
+    ipcMain.handle('ryadom:open-call-window', (event) => {
+    if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return false;
+    if (!event.sender.getURL().startsWith('ryadom://app/')) return false;
+
+    createCallWindow();
+    return true;
+  });
+
+    ipcMain.on('ryadom:call-state', (event, state) => {
+    if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return;
+    if (!callWindow || callWindow.isDestroyed()) return;
+    callWindow.webContents.send('ryadom:call-state', state);
+  });
+
+  ipcMain.on('ryadom:call-action', (event, action) => {
+    if (!callWindow || event.sender.id !== callWindow.webContents.id) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('ryadom:call-action', action);
+  });
+  
   ipcMain.handle('ryadom:copy-text', (event, text) => {
   if (!event.sender.getURL().startsWith('ryadom://app/')) return false;
   if (typeof text !== 'string') return false;

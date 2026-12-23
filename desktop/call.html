@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kakashke Meet — Звонок</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #101513;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .call {
+      width: 100%;
+      padding: 28px;
+      text-align: center;
+    }
+
+    .avatar {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      background: #263d32;
+      display: grid;
+      place-items: center;
+      font-size: 34px;
+    }
+
+    h2 {
+      margin: 0 0 9px;
+      font-size: 21px;
+    }
+
+    .status {
+      color: #9aa9a0;
+      font-size: 13px;
+    }
+
+    .timer {
+      margin-top: 12px;
+      font-size: 23px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      margin-top: 28px;
+    }
+
+    button {
+      width: 58px;
+      height: 58px;
+      border: 0;
+      border-radius: 50%;
+      color: white;
+      font-size: 23px;
+      cursor: pointer;
+      background: #29352e;
+    }
+
+    button:hover { filter: brightness(1.2); }
+
+    #hangup {
+      background: #d94343;
+    }
+
+    button:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <main class="call">
+    <div class="avatar">👤</div>
+    <h2 id="name">Ожидание звонка</h2>
+    <div class="status" id="status">Подключение...</div>
+    <div class="timer" id="timer">00:00</div>
+
+    <div class="controls">
+      <button id="mute" title="Микрофон" disabled>🎙</button>
+      <button id="hangup" title="Завершить звонок" disabled>📞</button>
+    </div>
+  </main>
+
+  <script src="call-window.js"></script>
+</body>
+</html>

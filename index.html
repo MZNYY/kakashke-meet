@@ -32,6 +32,18 @@
         </section>
 
         <div class="sidebar-bottom">
+                    <div id="sidebarCallPanel" class="sidebar-call-panel" hidden>
+            <span id="sidebarCallAvatar" class="avatar sidebar-call-avatar">?</span>
+            <div class="sidebar-call-copy">
+              <strong id="sidebarCallName">Участник</strong>
+              <small id="sidebarCallStatus">Звонок…</small>
+            </div>
+            <div class="sidebar-call-actions">
+              <button id="sidebarCallMic" class="sidebar-call-btn" type="button" title="Микрофон">🎤</button>
+              <button id="sidebarCallDeafen" class="sidebar-call-btn" type="button" title="Заглушить">🎧</button>
+              <button id="sidebarCallHangup" class="sidebar-call-btn sidebar-call-hangup" type="button" title="Завершить">📞</button>
+            </div>
+          </div>
           <div id="profileRowWrap" class="profile-row-wrap">
             <div class="profile-popover" id="profilePopover" aria-label="Предпросмотр профиля">
               <div id="profilePopoverBanner" class="profile-popover-banner"></div>
@@ -79,6 +91,19 @@
             </button>
           </div>
         </header>
+                <section id="activeCallCard" class="active-call-card" hidden>
+          <div class="active-call-avatars">
+            <span id="callMyAvatar" class="avatar call-avatar">Я</span>
+            <span id="callPeerAvatar" class="avatar call-avatar">?</span>
+          </div>
+          <div class="active-call-name" id="callPeerName">Участник</div>
+          <div class="active-call-timer" id="callCardTimer">00:00</div>
+          <div class="active-call-controls">
+            <button id="callCardMic" class="call-card-btn" type="button" title="Микрофон">🎤</button>
+            <button id="callCardDeafen" class="call-card-btn" type="button" title="Заглушить звук">🎧</button>
+            <button id="callCardHangup" class="call-card-btn call-card-hangup" type="button" title="Завершить звонок">📞</button>
+          </div>
+        </section>
 
         <div id="messages" class="messages" aria-live="polite">
           <div id="welcomeCard" class="welcome-card friends-home">

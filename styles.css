@@ -30,3 +30,116 @@ html[data-theme="violet"]{--green:#c0a2ff;--green-dark:#332548;--line:rgba(223,2
 .social-nav{display:grid;gap:4px;margin:0 0 23px}.social-nav-button{height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#89968c;text-align:left;font-size:11px;font-weight:600;cursor:pointer}.social-nav-button:hover,.social-nav-button.active{background:#202923;color:#e5ece5}.social-nav-button.active{box-shadow:inset 2px 0 var(--green)}.social-nav-button>span{width:18px;text-align:center;color:var(--green);font-size:15px}.people-heading{gap:7px}.people-heading .section-label{flex:1}.add-friend-button{width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:8px;background:#222b25;color:#b7ed76;font-size:19px;cursor:pointer}.add-friend-button:hover{background:#2b3b2c}.friend-requests-list{display:grid;gap:6px;margin-bottom:8px}.friend-request-heading{padding:9px 5px 3px;color:#829087;font-size:8px;font-weight:700;letter-spacing:1px}.friend-request-row{display:flex;align-items:center;gap:5px;padding:7px 5px;border-radius:9px;background:#1a221d}.friend-request-copy{min-width:0;display:grid;gap:3px;flex:1}.friend-request-copy strong{overflow:hidden;color:#e1e9e1;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.friend-request-copy small{color:#7f8c82;font-size:8px}.friend-request-row button{width:25px;height:25px;display:grid;place-items:center;border:0;border-radius:7px;font-size:14px;cursor:pointer}.friend-request-accept{background:#2b3b2c;color:#b7ed76}.friend-request-reject{background:#302523;color:#cf9292}.friends-list-empty{padding:10px 6px;color:#77847a;font-size:10px;line-height:1.5}.friends-home{max-width:470px;padding:30px 28px}.my-friend-code{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;width:min(330px,100%);margin:22px auto 0;padding:13px 15px;border:1px solid #b7ed7626;border-radius:12px;background:#19221b;text-align:left}.my-friend-code>span{grid-column:1/-1;color:#91a681;font-size:8px;font-weight:700;letter-spacing:1.1px}.my-friend-code strong{font:700 18px Manrope,system-ui,sans-serif;letter-spacing:1.4px;color:#d9f5bf}.my-friend-code button{height:30px;padding:0 10px;border:1px solid #ffffff15;border-radius:8px;background:#252e28;color:#c5d0c6;font-size:9px;cursor:pointer}.friend-code-entry{display:flex;gap:8px;width:min(370px,100%);margin:11px auto 0}.friend-code-entry input{min-width:0;flex:1;height:39px;padding:0 11px;border:1px solid #ffffff19;border-radius:9px;outline:0;background:#111713;color:#eff4ee;font:inherit;font-size:10px}.friend-code-entry input:focus{border-color:#b7ed7660}.friend-code-entry input::placeholder{color:#6e7c71}.friend-code-entry .invite-button{margin:0;padding:0 12px;white-space:nowrap}.direct-empty-state{display:grid;place-items:center;align-content:center;gap:7px;min-height:180px;margin:auto;color:#dce7dc;text-align:center}.direct-empty-icon{display:grid;place-items:center;width:42px;height:42px;margin-bottom:4px;border:1px solid #b7ed7626;border-radius:14px;background:#1b251d;color:var(--green);font-size:19px}.direct-empty-state strong{font-size:13px}.direct-empty-state small{color:#839087;font-size:10px}
 @media(max-width:620px){.social-nav{width:100%;margin-bottom:13px}.social-nav-button{justify-content:center;width:48px;height:40px;padding:0;font-size:0}.social-nav-button>span{font-size:17px}.friends-home{padding:20px 11px}.friend-code-entry{flex-direction:column}.friend-code-entry .invite-button{height:38px;justify-content:center}.my-friend-code{padding:11px}.friend-request-row{width:100%}}
 @media(max-width:620px){.people-heading{display:flex}.people-heading>.section-label,.people-heading>.count-pill{display:none}.add-friend-button{width:34px;height:34px}}
+/* === Активный звонок: карточка в чате === */
+.active-call-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 36px 24px 28px;
+  background: #0f1310;
+  border-bottom: 1px solid #1c2520;
+}
+.active-call-avatars {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+.call-avatar {
+  width: 96px;
+  height: 96px;
+  font-size: 32px;
+  border-radius: 50%;
+}
+.active-call-name {
+  font-size: 20px;
+  font-weight: 600;
+  color: #e8efe9;
+}
+.active-call-timer {
+  font-size: 13px;
+  color: #8a9490;
+  font-variant-numeric: tabular-nums;
+}
+.active-call-controls {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #171c19;
+  border-radius: 22px;
+  border: 1px solid #232b26;
+}
+.call-card-btn {
+  width: 46px;
+  height: 46px;
+  border: none;
+  border-radius: 14px;
+  background: #232b26;
+  color: #e8efe9;
+  font-size: 18px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.call-card-btn:hover { background: #2c3530; }
+.call-card-btn.muted { background: #3b1f1f; color: #ff8a8a; }
+.call-card-hangup { background: #c8362f; }
+.call-card-hangup:hover { background: #d9433b; }
+
+/* === Активный звонок: панель в сайдбаре === */
+.sidebar-call-panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 6px 8px;
+  background: #141a16;
+  border-radius: 12px;
+  border: 1px solid #1f2721;
+}
+.sidebar-call-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.sidebar-call-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar-call-copy strong {
+  font-size: 13px;
+  color: #e8efe9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-call-copy small {
+  font-size: 11px;
+  color: #4ade80;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-call-actions {
+  display: flex;
+  gap: 4px;
+}
+.sidebar-call-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #b8c2bd;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sidebar-call-btn:hover { background: #232b26; }
+.sidebar-call-btn.muted { color: #ff8a8a; }
+.sidebar-call-hangup { color: #ff6b6b; }
+.sidebar-call-hangup:hover { background: #3b1f1f; }
