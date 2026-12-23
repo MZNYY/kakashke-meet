@@ -3716,5 +3716,48 @@ setupUpdaterUi();
     }
   }
 
+   window.__debugCallStats = async () => {
+    const pc = activeCall?.pc;
+
+    if (!pc) {
+      console.log('[CALL DEBUG] Активный звонок не найден');
+      return;
+    }
+
+    console.log('[CALL DEBUG] Состояние:', {
+      connection: pc.connectionState,
+      ice: pc.iceConnectionState,
+      signaling: pc.signalingState
+    });
+
+    console.log('[CALL DEBUG] Микрофон:',
+      activeCall.localStream?.getAudioTracks().map(track => ({
+        enabled: track.enabled,
+        muted: track.muted,
+        readyState: track.readyState
+      }))
+    );
+
+    const stats = await pc.getStats();
+
+    stats.forEach(report => {
+      if (
+        report.type === 'inbound-rtp' ||
+        report.type === 'outbound-rtp'
+      ) {
+        if (report.kind === 'audio' || report.mediaType === 'audio') {
+          console.log(`[CALL DEBUG] ${report.type}:`, {
+            packetsSent: report.packetsSent,
+            packetsReceived: report.packetsReceived,
+            bytesSent: report.bytesSent,
+            bytesReceived: report.bytesReceived,
+            audioLevel: report.audioLevel,
+            totalAudioEnergy: report.totalAudioEnergy
+          });
+        }
+      }
+    });
+  };
+
   init();
 })();
