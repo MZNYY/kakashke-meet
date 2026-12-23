@@ -451,7 +451,7 @@ const chatPeers = new Map();
       button.className = `person-button${activeChatCode === friend.code ? ' selected' : ''}`;
       button.type = 'button';
       button.title = `${displayName} · ${presence ? 'В сети' : 'Не в сети'}`;
-      button.append(makeAvatar(displayName, presence ? 'online' : '', presence?.avatar || friend.avatar, presence?.frame || friend.frame));
+           button.append(makeAvatar(displayName, presence ? 'online' : '', presence?.avatar || friend.avatar, presence?.frame || friend.frame));
       const copy = document.createElement('span');
       copy.className = 'person-copy';
       const strong = document.createElement('strong');
@@ -461,6 +461,18 @@ const chatPeers = new Map();
       copy.append(strong, small);
       button.append(copy);
       button.addEventListener('click', () => openConversation(friend.code));
+
+      const remove = document.createElement('span');
+      remove.className = 'person-remove';
+      remove.textContent = '×';
+      remove.title = 'Удалить из друзей';
+      remove.addEventListener('click', (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        removeFriend(friend.code);
+      });
+      button.append(remove);
+
       els.peopleList.append(button);
     }
   }
@@ -590,6 +602,43 @@ const chatPeers = new Map();
     saveFriends();
   }
 
+    async function removeFriend(code) {
+    const friend = friends.find((item) => item.code === code);
+    if (!friend) return;
+
+    const displayName = friend.name || code;
+    if (!confirm(`Удалить «${displayName}» из друзей?\n\nИстория переписки сохранится.`)) return;
+
+    if (supabaseReady && window.supabase) {
+      try {
+        const { error } = await window.supabase.rpc('remove_friend_by_code', { p_friend_code: code });
+        if (error) throw error;
+      } catch (error) {
+        console.error('[Supabase] Ошибка удаления друга:', error);
+        showToast('Не удалось удалить друга. Попробуй ещё раз.');
+        return;
+      }
+    }
+
+    if (activeCall && activeCall.peerCode === code) {
+      endCall(true);
+    }
+
+    const peer = chatPeers.get(code);
+    if (peer) {
+      try { peer.pc?.close(); } catch {}
+      chatPeers.delete(code);
+    }
+
+    friends = friends.filter((item) => item.code !== code);
+    onlineFriends.delete(code);
+    saveFriends();
+
+    if (activeChatCode === code) showHome();
+
+    showToast(`${displayName} удалён из друзей`);
+  }
+  
  async function sendFriendRequest() {
   const code = normalizeFriendCode(els.friendCodeInput.value);
 

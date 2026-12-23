@@ -143,3 +143,37 @@ html[data-theme="violet"]{--green:#c0a2ff;--green-dark:#332548;--line:rgba(223,2
 .sidebar-call-btn.muted { color: #ff8a8a; }
 .sidebar-call-hangup { color: #ff6b6b; }
 .sidebar-call-hangup:hover { background: #3b1f1f; }
+.active-call-card[hidden],
+.sidebar-call-panel[hidden] {
+  display: none;
+}
+/* === Кнопка удаления друга === */
+.person-button {
+  position: relative;
+}
+.person-button .person-remove {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgba(200, 54, 47, 0.15);
+  color: #ff8a8a;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.person-button:hover .person-remove {
+  opacity: 1;
+}
+.person-button .person-remove:hover {
+  background: #c8362f;
+  color: #fff;
+}
