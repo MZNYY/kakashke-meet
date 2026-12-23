@@ -33,17 +33,16 @@
   };
   const params = new URLSearchParams(location.search);
   const isDesktop = Boolean(window.ryadomDesktop?.isDesktop) || params.get('desktop') === '1';
-    const room = localStorage.getItem(storage.room) || 'default';
+    
+  function readHistory(conversation = activeChatCode) {
+  if (!conversation) return [];
+  
+}
 
-  function readStoredObject(key, fallback) {
-    try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }; }
-    catch { return { ...fallback }; }
-  }
+function saveHistory(conversation = activeChatCode, items = history) {
+  if (!conversation) return;
 
-  function readStoredArray(key) {
-    try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; }
-    catch { return []; }
-  }
+}
 
   const friendCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   function makeFriendCode() {
@@ -739,8 +738,10 @@ async function rejectFriendRequest(code) {
     const code = normalizeFriendCode(packet.fromCode);
     if (!code || code === myFriendCode) return;
     if (!friends.some((friend) => friend.code === code)) {
-      addFriend({ code, name: packet.fromName || code });
-    }
+  // Друг есть в облаке, но локальный список ещё не синхронизирован.
+  loadCloudFriends().catch(() => {});
+  addFriend({ code, name: packet.fromName || code, userId: packet.fromId || '' });
+}
     const conversation = readHistory(code);
     if (packet.id && conversation.some((item) => item.id === packet.id)) return;
     const item = {
@@ -915,8 +916,18 @@ async function rejectFriendRequest(code) {
     els.messageInput.style.height = `${Math.min(els.messageInput.scrollHeight, 120)}px`;
   }
 
-    function showToast(message) {
-        let updateReadyToInstall = false;
+    function showUpdateToast(info) {
+  els.toast.onclick = () => window.ryadomDesktop.installUpdate();
+  els.toast.style.cursor = 'pointer';
+  els.toast.style.pointerEvents = 'auto';
+  els.toast.style.zIndex = '99999';
+  els.toast.textContent = `Обновление ${info.version} загружено. Нажми сюда, чтобы установить.`;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+}
+
+function setupUpdaterUi() {
+  let updateReadyToInstall = false;
 
   window.ryadomDesktop?.onUpdateAvailable?.((info) => {
     showToast(`Доступно обновление ${info.version}. Начинаю загрузку...`);
@@ -924,20 +935,19 @@ async function rejectFriendRequest(code) {
   });
 
   window.ryadomDesktop?.onUpdateDownloaded?.((info) => {
-  updateReadyToInstall = true;
-  els.toast.textContent = `Обновление ${info.version} загружено. Нажми сюда, чтобы установить.`;
-  els.toast.classList.add('show');
-  els.toast.onclick = () => {
-    if (updateReadyToInstall) {
-      window.ryadomDesktop.installUpdate();
-    }
-  };
-});
-      els.toast.textContent = message;
-      els.toast.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
-    }
+    updateReadyToInstall = true;
+    els.toast.onclick = null;
+    els.toast.style.cursor = '';
+    els.toast.textContent = `Обновление ${info.version} загружено. Нажми сюда, чтобы установить.`;
+    els.toast.classList.add('show');
+    els.toast.onclick = () => {
+      if (updateReadyToInstall) window.ryadomDesktop.installUpdate();
+    };
+    els.toast.style.cursor = 'pointer';
+    els.toast.style.pointerEvents = 'auto';
+    els.toast.style.zIndex = '99999';
+  });
+}
 
   function playNotificationSound(kind) {
     const settingForSound = {
@@ -1140,8 +1150,67 @@ async function previewNotificationSounds() {
     els.settingsOverlay.hidden = true;
   }
 
+  function saveActiveSettings() {
+  // --- Профиль ---
+  const nextName = (els.profileNameInput.value.trim() || name).slice(0, 28);
+  name = nextName;
+  localStorage.setItem(storage.name, name);
+
+  profile = {
+    ...profile,
+    nickname: nextName,
+    description: els.profileDescriptionInput.value.trim().slice(0, 200),
+    email: els.profileEmailInput.value.trim().slice(0, 120),
+    phone: els.profilePhoneInput.value.trim().slice(0, 40),
+    avatar: draftAvatar,
+    banner: els.profileBannerSelect.value || 'forest',
+    bannerPhoto: draftBannerPhoto,
+    frame: els.profileFrameSelect.value || 'none'
+  };
+  localStorage.setItem(storage.profile, JSON.stringify(profile));
+
+  // --- Аудио ---
+  audioSettings = getAudioSettingsFromControls();
+  localStorage.setItem(storage.audio, JSON.stringify(audioSettings));
+
+  // --- Активность ---
+  activityEnabled = els.activityEnabledInput.checked;
+  activityAutoDetect = els.activityAutoDetectInput.checked;
+  activityText = els.activityInput.value.trim().slice(0, 60);
+  localStorage.setItem(storage.activity, String(activityEnabled));
+  localStorage.setItem(storage.activityAuto, String(activityAutoDetect));
+  localStorage.setItem(storage.activityText, activityText);
+
+  // --- Уведомления ---
+  for (const [key, elementId] of Object.entries(notificationFieldMap)) {
+    const control = els[elementId];
+    notificationSettings[key] = key === 'soundPack'
+      ? (control.value === 'classic' ? 'classic' : 'winter')
+      : Boolean(control.checked);
+  }
+  localStorage.setItem(storage.notifications, JSON.stringify(notificationSettings));
+  updateNotificationOverview();
+
+  // --- Тема ---
+  const checkedTheme = document.querySelector('input[name="themeChoice"]:checked');
+  if (checkedTheme) {
+    applyTheme(checkedTheme.value);
+    localStorage.setItem(storage.theme, theme);
+  }
+
+  // --- Применить к активному звонку / выводу ---
+  applyAudioOutput();
+  applyAudioPreferencesToCall();
+
+  // --- Обновить UI ---
+  updateIdentity();
+  renderFriendList();
+  updateChatHeader();
+  updatePeers(peers);
+
   showToast('Настройки сохранены');
-closeSettings();
+  closeSettings();
+}
 
   async function signal(peerId, payload) {
   const friend = friends.find((item) => item.userId === peerId);
@@ -1178,26 +1247,34 @@ closeSettings();
 }
 
   async function startOutgoingCall(peer) {
-    try {
-      activeCall.localStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
-      syncMicState();
-      activeCall.pc = createPeerConnection();
-            activeCall.dataChannel = activeCall.pc.createDataChannel('chat', {
-        ordered: true
-      });
+  try {
+    activeCall.localStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+    syncMicState();
 
-      setupDataChannel(activeCall.dataChannel);
-      activeCall.localStream.getTracks().forEach((track) => activeCall.pc.addTrack(track, activeCall.localStream));
-      const offer = await activeCall.pc.createOffer();
-      await activeCall.pc.setLocalDescription(offer);
-      signal(peer.id, { kind: 'offer', callId: activeCall.id, description: activeCall.pc.localDescription });
-    } catch (error) {
-      console.error(error);
-      signal(peer.id, { kind: 'hangup', callId: activeCall?.id, reason: 'mic-error' });
-      endCall(false);
-      showToast(error?.name === 'NotAllowedError' ? 'Разрешите доступ к микрофону в браузере' : 'Не получилось включить микрофон');
-    }
+    activeCall.pc = createPeerConnection();
+    activeCall.localStream.getTracks().forEach((track) =>
+      activeCall.pc.addTrack(track, activeCall.localStream)
+    );
+
+    const offer = await activeCall.pc.createOffer();
+    await activeCall.pc.setLocalDescription(offer);
+
+    signal(peer.id, {
+      kind: 'offer',
+      callId: activeCall.id,
+      description: activeCall.pc.localDescription
+    });
+  } catch (error) {
+    console.error(error);
+    signal(peer.id, { kind: 'hangup', callId: activeCall?.id, reason: 'mic-error' });
+    endCall(false);
+    showToast(
+      error?.name === 'NotAllowedError'
+        ? 'Разрешите доступ к микрофону в браузере'
+        : 'Не получилось включить микрофон'
+    );
   }
+}
 
   async function ensureIncomingPeerConnection() {
     if (!activeCall) return null;
@@ -1286,7 +1363,7 @@ closeSettings();
       playNotificationSound('incomingCall');
       showDesktopNotification('Входящий звонок', `${pendingIncoming.peerName} звонит в Kakashke Meet`);
       els.incomingName.textContent = pendingIncoming.peerName;
-      const caller = onlineFriends.get(pendingIncoming.peerCode) || peers.find((peer) => peer.id === packet.from);
+      const caller = onlineFriends.get(pendingIncoming.peerCode);
       els.incomingAvatar.replaceWith(makeAvatar(pendingIncoming.peerName, 'incoming-avatar', caller?.avatar, caller?.frame));
       els.incomingAvatar = document.querySelector('.incoming-avatar');
       els.incomingCall.hidden = false;
@@ -1315,8 +1392,8 @@ closeSettings();
     clearTimeout(activeCall.timer);
     activeCall.timer = null;
 
-    showCallBar('Подключение...');
-    await startOutgoingCall({ id: activeCall.peerId });
+    setCallStatus(`Подключение к ${activeCall.peerName}…`);
+    await startOutgoingCall({ id: activeCall.peerId, name: activeCall.peerName });
   }
   return;
 }
@@ -1437,7 +1514,6 @@ endCall(true);
     els.muteButton.title = 'Включить постоянный микрофон';
     els.muteButton.setAttribute('aria-label', 'Включить постоянный микрофон');
     els.pttButton.classList.remove('talking');
-    updateQuickAudioButtons();
     updateQuickAudioButtons();
     updatePeers(peers);
   }
@@ -1676,26 +1752,26 @@ async function loadCloudFriends() {
   renderFriendList();
   console.log('[Supabase] Список друзей обновлён');
 }
-function subscribeFriendRequests() {
-  if (!supabaseReady || !supabaseUserId) return;
+const supabaseChannels = new Map();
 
-  window.supabase
-    .channel('friend-requests-' + supabaseUserId)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'friend_requests',
-        filter: 'recipient_id=eq.' + supabaseUserId
-      },
-      (payload) => {
-        console.log('[Supabase] Изменение заявки:', payload);
-        loadCloudFriendRequests();
-      }
-    )
-    .subscribe();
-}
+const channel = window.supabase
+  .channel('friend-requests-' + supabaseUserId)
+  .on(
+    'postgres_changes',
+    {
+      event: '*',
+      schema: 'public',
+      table: 'friend_requests',
+      filter: 'recipient_id=eq.' + supabaseUserId
+    },
+    (payload) => {
+      console.log('[Supabase] Изменение заявки:', payload);
+      loadCloudFriendRequests();
+    }
+  )
+  .subscribe();
+
+supabaseChannels.set(key, channel);
 function subscribeCloudSignals() {
   if (!supabaseReady || !supabaseUserId) return;
 
@@ -2165,7 +2241,7 @@ if (payload.callSignal) {
     navigator.mediaDevices?.addEventListener?.('devicechange', () => refreshAudioDevices(false));
     applyAudioOutput();
     syncMicState();
-    window.ryadomDesktop?.onToggleMicrophone?.(toggleMute);
+    window.ryadomDesktop?.onToggleMicrophone?.(toggleMute);setupUpdaterUi();
     if (!isDesktop) document.querySelector('.mic-shortcut')?.setAttribute('hidden', '');
 
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
