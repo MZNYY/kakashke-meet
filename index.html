@@ -32,18 +32,6 @@
         </section>
 
         <div class="sidebar-bottom">
-                    <div id="sidebarCallPanel" class="sidebar-call-panel" hidden>
-            <span id="sidebarCallAvatar" class="avatar sidebar-call-avatar">?</span>
-            <div class="sidebar-call-copy">
-              <strong id="sidebarCallName">Участник</strong>
-              <small id="sidebarCallStatus">Звонок…</small>
-            </div>
-            <div class="sidebar-call-actions">
-              <button id="sidebarCallMic" class="sidebar-call-btn" type="button" title="Микрофон">🎤</button>
-              <button id="sidebarCallDeafen" class="sidebar-call-btn" type="button" title="Заглушить">🎧</button>
-              <button id="sidebarCallHangup" class="sidebar-call-btn sidebar-call-hangup" type="button" title="Завершить">📞</button>
-            </div>
-          </div>
           <div id="profileRowWrap" class="profile-row-wrap">
             <div class="profile-popover" id="profilePopover" aria-label="Предпросмотр профиля">
               <div id="profilePopoverBanner" class="profile-popover-banner"></div>
@@ -91,12 +79,13 @@
             </button>
           </div>
         </header>
-                <section id="activeCallCard" class="active-call-card" hidden>
+
+        <section id="activeCallCard" class="active-call-card" hidden>
           <div class="active-call-avatars">
             <span id="callMyAvatar" class="avatar call-avatar">Я</span>
             <span id="callPeerAvatar" class="avatar call-avatar">?</span>
           </div>
-                    <div class="active-call-name" id="callPeerName">Участник</div>
+          <div class="active-call-name" id="callPeerName">Участник</div>
           <div class="active-call-meta">
             <span class="call-quality" id="callQuality" title="Качество связи"><i></i><i></i><i></i></span>
             <span class="active-call-timer" id="callCardTimer">00:00</span>
@@ -122,19 +111,18 @@
 
         <footer id="composerWrap" class="composer-wrap" hidden>
           <div class="composer-box">
-            <button id="attachButton" class="composer-icon" aria-label="Прикрепить изображение" title="Изображение или GIF">
-                          <button id="attachButton" class="composer-icon" type="button" aria-label="Прикрепить изображение" title="Изображение или GIF">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
-</button>
-<input id="fileInput" type="file" accept="image/*,.gif" hidden />
-<button id="emojiButton" class="composer-icon" type="button" aria-label="Эмодзи" title="Эмодзи">😀</button>
-<button id="gifButton" class="composer-icon composer-gif" type="button" aria-label="GIF" title="GIF">GIF</button>
+            <button id="attachButton" class="composer-icon" type="button" aria-label="Прикрепить изображение" title="Изображение или GIF">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
+            </button>
+            <input id="fileInput" type="file" accept="image/*,.gif" hidden />
+            <button id="emojiButton" class="composer-icon" type="button" aria-label="Эмодзи" title="Эмодзи">😀</button>
+            <button id="gifButton" class="composer-icon composer-gif" type="button" aria-label="GIF" title="GIF">GIF</button>
             <textarea id="messageInput" rows="1" placeholder="Напишите что-нибудь…" aria-label="Сообщение"></textarea>
             <div class="composer-end"><span class="enter-hint">Enter — отправить</span><button id="sendButton" class="send-button" aria-label="Отправить сообщение" title="Отправить">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-7.2 18-3.5-7.3L3 10.2 21 3Z"></path><path d="M10.3 13.7 21 3"></path></svg>
             </button></div>
           </div>
-                    <div id="emojiPanel" class="emoji-panel" hidden></div>
+          <div id="emojiPanel" class="emoji-panel" hidden></div>
           <div id="gifPanel" class="gif-panel" hidden>
             <div class="gif-search">
               <input id="gifSearchInput" type="text" placeholder="Найти гифку…" />
@@ -223,6 +211,14 @@
                   <label class="theme-choice"><input type="radio" name="themeChoice" value="ocean" /><span class="theme-swatch ocean-swatch"></span><strong>Океан</strong></label>
                   <label class="theme-choice"><input type="radio" name="themeChoice" value="violet" /><span class="theme-swatch violet-swatch"></span><strong>Сумерки</strong></label>
                 </div>
+              <div class="ui-scale-setting">
+  <div class="ui-scale-heading">
+    <strong>Масштаб интерфейса</strong>
+    <span id="uiScaleValue">100%</span>
+  </div>
+  <input id="uiScaleRange" type="range" min="80" max="130" step="5" value="100" />
+  <p class="settings-note">Настрой размер элементов приложения от 80% до 130%.</p>
+</div>
                 <div class="locked-customization"><span class="locked-icon">▣</span><span><strong>Значки приложения</strong><small>Пользовательские значки доступны по подписке</small></span><button type="button" disabled>Закрыто</button></div>
               </div>
               <div class="appearance-pane" data-personal-pane="banner">
@@ -276,7 +272,41 @@
         </div>
       </section>
     </div>
-
+       <div id="friendProfile" class="friend-profile-overlay" hidden>
+      <div class="friend-profile" role="dialog" aria-modal="true" aria-labelledby="fpName">
+        <button id="fpClose" class="fp-close" type="button" aria-label="Закрыть">×</button>
+        <div id="fpBanner" class="fp-banner"></div>
+        <div class="fp-body">
+          <span id="fpAvatar" class="avatar fp-avatar">?</span>
+          <div class="fp-head">
+            <h3 id="fpName">Имя</h3>
+            <span id="fpStatus" class="fp-status">Не в сети</span>
+          </div>
+          <p id="fpDescription" class="fp-description">Нет описания.</p>
+          <div class="fp-code-row">
+            <span>КОД ДРУГА</span>
+            <strong id="fpCode">KM-XXXXXXXX</strong>
+          </div>
+          <div class="fp-actions">
+            <button id="fpCall" type="button" class="fp-btn fp-btn-primary">Позвонить</button>
+            <button id="fpMessage" type="button" class="fp-btn">Написать</button>
+            <button id="fpBlock" type="button" class="fp-btn fp-btn-danger">Заблокировать</button>
+            <button id="fpRemove" type="button" class="fp-btn fp-btn-danger">Удалить из друзей</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="appDialog" class="app-dialog-overlay" hidden>
+      <div class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+        <div class="app-dialog-icon" id="appDialogIcon">?</div>
+        <h3 id="appDialogTitle">Подтверждение</h3>
+        <p id="appDialogText">Вы уверены?</p>
+        <div class="app-dialog-actions">
+          <button id="appDialogCancel" type="button" class="app-dialog-cancel">Отмена</button>
+          <button id="appDialogConfirm" type="button" class="app-dialog-confirm">Подтвердить</button>
+        </div>
+      </div>
+    </div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <audio id="remoteAudio" autoplay playsinline></audio>
     <audio id="micMonitorAudio" autoplay playsinline></audio>

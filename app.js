@@ -15,9 +15,11 @@
     acceptCall: $('acceptCall'), declineCall: $('declineCall'), callBar: $('callBar'), callStatus: $('callStatus'),
     callTimer: $('callTimer'), pttButton: $('pttButton'), muteButton: $('muteButton'), hangupButton: $('hangupButton'), remoteAudio: $('remoteAudio'), micMonitorAudio: $('micMonitorAudio'), toast: $('toast'),
     activeCallCard: $('activeCallCard'), callMyAvatar: $('callMyAvatar'), callPeerAvatar: $('callPeerAvatar'), callPeerName: $('callPeerName'), callCardTimer: $('callCardTimer'), callCardMic: $('callCardMic'), callCardDeafen: $('callCardDeafen'), callCardHangup: $('callCardHangup'), callQuality: $('callQuality'),
-    sidebarCallPanel: $('sidebarCallPanel'), sidebarCallAvatar: $('sidebarCallAvatar'), sidebarCallName: $('sidebarCallName'), sidebarCallStatus: $('sidebarCallStatus'), sidebarCallMic: $('sidebarCallMic'), sidebarCallDeafen: $('sidebarCallDeafen'), sidebarCallHangup: $('sidebarCallHangup'),
-    settingsButton: $('settingsButton'), settingsOverlay: $('settingsOverlay'), settingsTitle: $('settingsTitle'), settingsKicker: $('settingsKicker'), settingsSaveHint: $('settingsSaveHint'),
+        appDialog: $('appDialog'), appDialogIcon: $('appDialogIcon'), appDialogTitle: $('appDialogTitle'), appDialogText: $('appDialogText'), appDialogCancel: $('appDialogCancel'), appDialogConfirm: $('appDialogConfirm'),
+       friendProfile: $('friendProfile'), fpClose: $('fpClose'), fpBanner: $('fpBanner'), fpAvatar: $('fpAvatar'), fpName: $('fpName'), fpStatus: $('fpStatus'), fpDescription: $('fpDescription'), fpCode: $('fpCode'), fpCall: $('fpCall'), fpMessage: $('fpMessage'), fpBlock: $('fpBlock'), fpRemove: $('fpRemove'),
+       uiScaleRange: $('uiScaleRange'), uiScaleValue: $('uiScaleValue'),settingsButton: $('settingsButton'), settingsOverlay: $('settingsOverlay'),
     closeSettings: $('closeSettings'), cancelSettings: $('cancelSettings'), saveSettingsButton: $('saveSettingsButton'),
+    settingsKicker: $('settingsKicker'), settingsTitle: $('settingsTitle'), settingsSaveHint: $('settingsSaveHint'),
     micDeviceSelect: $('micDeviceSelect'), speakerDeviceSelect: $('speakerDeviceSelect'), refreshAudioDevices: $('refreshAudioDevices'),
     noiseSuppressionInput: $('noiseSuppressionInput'), echoCancellationInput: $('echoCancellationInput'), autoGainInput: $('autoGainInput'), micTestButton: $('micTestButton'), micTestStatus: $('micTestStatus'), micMeterFill: $('micMeterFill'),
     profileBannerPreview: $('profileBannerPreview'), profileAvatarPreview: $('profileAvatarPreview'), profileNamePreview: $('profileNamePreview'), avatarUploadButton: $('avatarUploadButton'), avatarFileInput: $('avatarFileInput'), avatarRemoveButton: $('avatarRemoveButton'),
@@ -29,9 +31,23 @@
     notifyDesktop: $('notifyDesktop'), notifyTaskbar: $('notifyTaskbar'), notifyStreams: $('notifyStreams'), notifyAnniversary: $('notifyAnniversary'), notifyFriendsOnline: $('notifyFriendsOnline'), notifyServerEvents: $('notifyServerEvents'), notifyProfileUpdates: $('notifyProfileUpdates'), notifyReactions: $('notifyReactions'), previewNotificationSounds: $('previewNotificationSounds')
   };
 
-    const storage = {
-    name: 'ryadom-name', profile: 'ryadom-profile', audio: 'ryadom-audio', outputVolume: 'ryadom-output-volume', outputMuted: 'ryadom-output-muted', notifications: 'ryadom-notifications', theme: 'ryadom-theme', activity: 'ryadom-activity-enabled', activityAuto: 'ryadom-activity-auto', activityText: 'ryadom-activity-text',
-    userCode: 'kakashke-user-code', friends: 'kakashke-friends', friendRequests: 'kakashke-friend-requests', blocked: 'kakashke-blocked', history: (conversation) => `kakashke-dm-${conversation}`
+      const storage = {
+    name: 'ryadom-name',
+    profile: 'ryadom-profile',
+    audio: 'ryadom-audio',
+    outputVolume: 'ryadom-output-volume',
+    outputMuted: 'ryadom-output-muted',
+    notifications: 'ryadom-notifications',
+    theme: 'ryadom-theme',
+    uiScale: 'ryadom-ui-scale',
+    activity: 'ryadom-activity-enabled',
+    activityAuto: 'ryadom-activity-auto',
+    activityText: 'ryadom-activity-text',
+    userCode: 'kakashke-user-code',
+    friends: 'kakashke-friends',
+    friendRequests: 'kakashke-friend-requests',
+    blocked: 'kakashke-blocked',
+    history: (conversation) => `kakashke-dm-${conversation}`
   };
   const params = new URLSearchParams(location.search);
   const isDesktop = Boolean(window.ryadomDesktop?.isDesktop) || params.get('desktop') === '1';
@@ -121,12 +137,13 @@ const chatPeers = new Map();
   let pendingIncoming = null;
   let activeCall = null;
   let pushToTalkPressed = false;
-  let micOverride = false;
+  let micOverride = true;
   let activeSettingsTab = 'audio';
   let activePersonalTab = 'theme';
   let draftAvatar = profile.avatar;
   let draftBannerPhoto = profile.bannerPhoto || '';
   let micTestStream = null;
+  let startupMicStream = null;
   let micTestContext = null;
   let micTestFrame = 0;
   let deafened = false;
@@ -254,6 +271,35 @@ const chatPeers = new Map();
     theme = next;
   }
 
+    function applyUiScale(value) {
+    const parsed = Number(value);
+    const scale = Number.isFinite(parsed)
+      ? Math.min(130, Math.max(80, Math.round(parsed / 5) * 5))
+      : 100;
+
+   const factor = scale / 100;
+document.body.style.zoom = String(factor);
+
+const appShell = document.querySelector('.app-shell');
+if (appShell) {
+  appShell.style.width = '100%';
+  appShell.style.height = `calc(100vh / ${factor})`;
+  appShell.style.minHeight = '0';
+}
+
+const settingsDialog = document.querySelector('.settings-dialog');
+if (settingsDialog) {
+  const dialogHeight = Math.max(300, (window.innerHeight - 32) / factor);
+  settingsDialog.style.height = `${dialogHeight}px`;
+  settingsDialog.style.maxHeight = `${dialogHeight}px`;
+}
+
+    if (els.uiScaleRange) els.uiScaleRange.value = String(scale);
+    if (els.uiScaleValue) els.uiScaleValue.textContent = `${scale}%`;
+
+    localStorage.setItem(storage.uiScale, String(scale));
+  }
+  
   function getAudioConstraints(settings = audioSettings) {
     const audio = {
       echoCancellation: Boolean(settings.echoCancellation),
@@ -263,7 +309,26 @@ const chatPeers = new Map();
     if (settings.inputId) audio.deviceId = { exact: settings.inputId };
     return { audio, video: false };
   }
+async function initializeStartupMicrophone() {
+  if (startupMicStream?.getAudioTracks().some((track) => track.readyState === 'live')) {
+    return startupMicStream;
+  }
 
+  try {
+    startupMicStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+    startupMicStream.getAudioTracks().forEach((track) => {
+      track.enabled = true;
+    });
+
+    console.log('[Audio] Микрофон готов к работе');
+    return startupMicStream;
+  } catch (error) {
+    startupMicStream = null;
+    console.error('[Audio] Не удалось включить микрофон:', error);
+    showToast('Не удалось включить микрофон. Проверь разрешения Windows.');
+    return null;
+  }
+}
   function getAudioSettingsFromControls() {
     return {
       inputId: els.micDeviceSelect.value,
@@ -466,7 +531,14 @@ const chatPeers = new Map();
       button.className = `person-button${activeChatCode === friend.code ? ' selected' : ''}`;
       button.type = 'button';
       button.title = `${displayName} · ${presence ? 'В сети' : 'Не в сети'}`;
-           button.append(makeAvatar(displayName, presence ? 'online' : '', presence?.avatar || friend.avatar, presence?.frame || friend.frame));
+                const avatarEl = makeAvatar(displayName, presence && !friendBlocked ? 'online' : '', presence?.avatar || friend.avatar, presence?.frame || friend.frame);
+      avatarEl.style.cursor = 'pointer';
+      avatarEl.addEventListener('click', (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        openFriendProfile(friend.code);
+      });
+      button.append(avatarEl);
       const copy = document.createElement('span');
       copy.className = 'person-copy';
       const strong = document.createElement('strong');
@@ -487,32 +559,25 @@ const chatPeers = new Map();
         removeFriend(friend.code);
       });
       button.append(remove);
-            const block = document.createElement('span');
-      block.className = 'person-block';
-      block.textContent = friendBlocked ? '🔓' : '🔒';
-      block.title = friendBlocked ? 'Разблокировать' : 'Заблокировать';
-      block.addEventListener('click', (event) => {
-        event.stopPropagation();
-        event.preventDefault();
-        toggleBlock(friend.code);
-      });
-      button.append(block);
-
       els.peopleList.append(button);
     }
   }
 
   function updateChatHeader() {
-    const friend = friends.find((item) => item.code === activeChatCode);
-    const presence = activeChatCode ? onlineFriends.get(activeChatCode) : null;
-    if (!friend) {
-      els.callButton.disabled = true;
-      return;
-    }
-    els.chatTitle.textContent = presence?.name || friend.name || friend.code;
-    els.roomSubtitle.textContent = presence?.activity || (presence ? 'В сети' : 'Не в сети · сообщения доставятся при подключении');
-    els.callButton.disabled = !friend.userId || !!activeCall;
+  const friend = friends.find((item) => item.code === activeChatCode);
+  const presence = activeChatCode ? onlineFriends.get(activeChatCode) : null;
+
+  if (!friend) {
+    els.callButton.disabled = true;
+    return;
   }
+
+  els.chatTitle.textContent = presence?.name || friend.name || friend.code;
+  els.roomSubtitle.textContent = '';
+  els.callButton.disabled = !friend.userId || !!activeCall;
+
+  renderChatProfilePanel();
+}
 
   function plural(number, one, few, many) {
     const n = Math.abs(number) % 100;
@@ -607,6 +672,7 @@ const chatPeers = new Map();
     }
     renderFriendList();
     els.messageInput.focus();
+        renderChatProfilePanel();
   }
 
   function addFriend(friend) {
@@ -631,8 +697,16 @@ const chatPeers = new Map();
     const friend = friends.find((item) => item.code === code);
     if (!friend) return;
 
-    const displayName = friend.name || code;
-    if (!confirm(`Удалить «${displayName}» из друзей?\n\nИстория переписки сохранится.`)) return;
+        const displayName = friend.name || code;
+    const confirmed = await appConfirm({
+      title: 'Удалить из друзей?',
+      text: `«${displayName}» будет удалён из списка. История переписки сохранится.`,
+      confirmLabel: 'Удалить',
+      cancelLabel: 'Отмена',
+      icon: '×',
+      danger: true
+    });
+    if (!confirmed) return;
 
     if (supabaseReady && window.supabase) {
       try {
@@ -660,6 +734,8 @@ const chatPeers = new Map();
     saveFriends();
 
     if (activeChatCode === code) showHome();
+        chatProfilePanelEls?.panel && (chatProfilePanelEls.panel.hidden = true);
+    document.querySelector('.chat-panel')?.classList.remove('with-profile-panel');
 
     showToast(`${displayName} удалён из друзей`);
   }
@@ -672,12 +748,20 @@ const chatPeers = new Map();
     return blocked.has(normalizeFriendCode(code));
   }
 
-  function blockFriend(code) {
+  async function blockFriend(code) {
     const clean = normalizeFriendCode(code);
     if (!clean) return;
     const friend = friends.find((f) => f.code === clean);
     const displayName = friend?.name || clean;
-    if (!confirm(`Заблокировать «${displayName}»?\n\nЕго сообщения и звонки будут игнорироваться. Разблокировать можно в любой момент.`)) return;
+    const confirmed = await appConfirm({
+      title: 'Заблокировать друга?',
+      text: `Сообщения и звонки от «${displayName}» будут игнорироваться. Разблокировать можно в любой момент.`,
+      confirmLabel: 'Заблокировать',
+      cancelLabel: 'Отмена',
+      icon: '🔒',
+      danger: true
+    });
+    if (!confirmed) return;
     blocked.add(clean);
     saveBlocked();
     if (activeCall && activeCall.peerCode === clean) endCall(true);
@@ -990,20 +1074,69 @@ async function rejectFriendRequest(code) {
       bubble.textContent = item.text;
       content.append(bubble);
     }
+        if (item.reactions && Object.keys(item.reactions).length) {
+      const reactions = document.createElement('div');
+      reactions.className = 'message-reactions';
+      for (const [emoji, count] of Object.entries(item.reactions)) {
+        const pill = document.createElement('span');
+        pill.className = 'message-reaction';
+        pill.textContent = count > 1 ? `${emoji} ${count}` : emoji;
+        reactions.append(pill);
+      }
+      content.append(reactions);
+    }
     row.append(content);
 
+        const toolbar = document.createElement('div');
+    toolbar.className = 'message-toolbar';
+
     if (own && (item.text || item.image)) {
-      const more = document.createElement('button');
-      more.className = 'message-more';
-      more.type = 'button';
-      more.title = 'Действия с сообщением';
-      more.textContent = '⋯';
-      more.addEventListener('click', (event) => {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.title = 'Редактировать';
+      editBtn.textContent = '✏️';
+      editBtn.addEventListener('click', (event) => {
         event.stopPropagation();
-        openMessageMenu(item.id, row);
+        startEditMessage(item.id);
       });
-      row.append(more);
+      toolbar.append(editBtn);
     }
+
+    const reactBtn = document.createElement('button');
+    reactBtn.type = 'button';
+    reactBtn.title = 'Реакция';
+    reactBtn.textContent = '😀';
+    reactBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openEmojiPickerForMessage(item.id, row);
+    });
+    toolbar.append(reactBtn);
+
+    if (own) {
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.title = 'Удалить';
+      deleteBtn.className = 'danger';
+      deleteBtn.textContent = '🗑️';
+      deleteBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        confirmDeleteMessage(item.id);
+      });
+      toolbar.append(deleteBtn);
+    }
+
+    const more = document.createElement('button');
+    more.className = 'message-more';
+    more.type = 'button';
+    more.title = 'Действия с сообщением';
+    more.textContent = '⋯';
+    more.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openMessageMenu(item.id, row);
+    });
+    toolbar.append(more);
+
+    row.append(toolbar);
 
     els.messages.append(row);
     els.messages.scrollTop = els.messages.scrollHeight;
@@ -1026,6 +1159,74 @@ async function rejectFriendRequest(code) {
   }
 
   function closeMessageMenu() {
+      const quickReactions = ['❤️', '🔥', '😂', '👍', '😮', '😢'];
+
+  function openEmojiPickerForMessage(messageId, rowElement) {
+    closeMessageMenu();
+    const item = history.find((m) => m.id === messageId);
+    if (!item) return;
+
+    const menu = document.createElement('div');
+    menu.id = 'messageMenu';
+    menu.className = 'message-menu reaction-menu';
+
+    for (const emoji of quickReactions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = emoji;
+      btn.className = 'reaction-emoji';
+      btn.addEventListener('click', () => {
+        closeMessageMenu();
+        addReactionToMessage(messageId, emoji);
+      });
+      menu.append(btn);
+    }
+
+    document.body.append(menu);
+    positionMenuNearRow(menu, rowElement);
+
+    setTimeout(() => {
+      document.addEventListener('click', closeMessageMenu, { once: true });
+    }, 0);
+  }
+
+  function positionMenuNearRow(menu, rowElement) {
+    const rect = rowElement.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    let left = rect.right + 8;
+    if (left + menuRect.width > window.innerWidth - 8) left = rect.right - menuRect.width;
+    let top = rect.top;
+    if (top + menuRect.height > window.innerHeight - 8) top = window.innerHeight - menuRect.height - 8;
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function addReactionToMessage(messageId, emoji) {
+    const item = history.find((m) => m.id === messageId);
+    if (!item) return;
+    if (!item.reactions) item.reactions = {};
+    item.reactions[emoji] = (item.reactions[emoji] || 0) + 1;
+    saveHistory(activeChatCode, history);
+    rerenderMessages();
+    sendChatPacket(activeChatCode, {
+      type: 'reaction',
+      id: messageId,
+      emoji
+    });
+  }
+
+  function receiveReaction(packet, code) {
+    const conversation = readHistory(code);
+    const item = conversation.find((m) => m.id === packet.id);
+    if (!item) return;
+    if (!item.reactions) item.reactions = {};
+    item.reactions[packet.emoji] = (item.reactions[packet.emoji] || 0) + 1;
+    saveHistory(code, conversation);
+    if (activeChatCode === code) {
+      history = conversation;
+      rerenderMessages();
+    }
+  }
     document.getElementById('messageMenu')?.remove();
   }
 
@@ -1148,11 +1349,26 @@ async function rejectFriendRequest(code) {
     cancelBtn.addEventListener('click', cancel);
   }
 
-  function confirmDeleteMessage(messageId) {
-    if (!confirm('Удалить сообщение?')) return;
+     async function confirmDeleteMessage(messageId) {
+    const confirmed = await appConfirm({
+      title: 'Удалить сообщение?',
+      text: 'Сообщение будет удалено у вас и у собеседника.',
+      confirmLabel: 'Удалить',
+      cancelLabel: 'Отмена',
+      icon: '×',
+      danger: true
+    });
+
+    if (!confirmed) return;
+
     history = history.filter((m) => m.id !== messageId);
     saveHistory(activeChatCode, history);
-    sendChatPacket(activeChatCode, { type: 'deleteMessage', id: messageId });
+
+    sendChatPacket(activeChatCode, {
+      type: 'deleteMessage',
+      id: messageId
+    });
+
     rerenderMessages();
     renderFriendList();
   }
@@ -1408,6 +1624,246 @@ function showToast(message) {
   toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
 }
 
+  let appDialogResolver = null;
+
+  function appConfirm({ title = 'Подтверждение', text = '', confirmLabel = 'Подтвердить', cancelLabel = 'Отмена', icon = '?', danger = true } = {}) {
+    return new Promise((resolve) => {
+      if (appDialogResolver) {
+        const prev = appDialogResolver;
+        appDialogResolver = null;
+        prev(false);
+      }
+      appDialogResolver = resolve;
+
+      els.appDialogIcon.textContent = icon;
+      els.appDialogTitle.textContent = title;
+      els.appDialogText.textContent = text;
+      els.appDialogConfirm.textContent = confirmLabel;
+      els.appDialogCancel.textContent = cancelLabel;
+      els.appDialogConfirm.classList.toggle('danger', Boolean(danger));
+      els.appDialog.hidden = false;
+
+      const finish = (value) => {
+        els.appDialog.hidden = true;
+        document.removeEventListener('keydown', onKey);
+        els.appDialogCancel.removeEventListener('click', onCancel);
+        els.appDialogConfirm.removeEventListener('click', onConfirm);
+        els.appDialog.removeEventListener('click', onOverlay);
+        if (appDialogResolver === resolve) appDialogResolver = null;
+        resolve(value);
+      };
+
+      const onCancel = () => finish(false);
+      const onConfirm = () => finish(true);
+      const onOverlay = (event) => { if (event.target === els.appDialog) finish(false); };
+      const onKey = (event) => {
+        if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+        else if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+      };
+
+      els.appDialogCancel.addEventListener('click', onCancel);
+      els.appDialogConfirm.addEventListener('click', onConfirm);
+      els.appDialog.addEventListener('click', onOverlay);
+      document.addEventListener('keydown', onKey);
+
+      els.appDialogConfirm.focus();
+    });
+  }
+
+    let friendProfileCode = '';
+
+  function openFriendProfile(code) {
+    const friend = friends.find((f) => f.code === code);
+    if (!friend) return;
+    friendProfileCode = code;
+    const presence = onlineFriends.get(code);
+    const displayName = presence?.name || friend.name || code;
+    const blocked = isBlocked(code);
+
+    els.fpName.textContent = displayName;
+    els.fpCode.textContent = code;
+    els.fpStatus.textContent = blocked
+      ? '🔒 Заблокирован'
+      : (presence ? (presence.activity || 'В сети') : 'Не в сети');
+    els.fpStatus.classList.toggle('online', Boolean(presence) && !blocked);
+    els.fpDescription.textContent = friend.description || presence?.description || 'Нет описания.';
+
+    setProfileAvatar(els.fpAvatar, presence?.avatar || friend.avatar, displayName, presence?.frame || friend.frame);
+
+    const bannerStyle = friend.banner || presence?.banner || 'forest';
+    const bannerPhoto = friend.bannerPhoto || presence?.bannerPhoto || '';
+    els.fpBanner.className = `fp-banner banner-${bannerStyle}`;
+    els.fpBanner.style.backgroundImage = bannerPhoto
+      ? `linear-gradient(180deg, transparent 30%, #0f1310cc), url("${bannerPhoto}")`
+      : '';
+
+    els.fpBlock.textContent = blocked ? 'Разблокировать' : 'Заблокировать';
+    els.fpBlock.classList.toggle('fp-btn-primary', blocked);
+    els.fpBlock.classList.toggle('fp-btn-danger', !blocked);
+
+    els.fpCall.disabled = !friend.userId || Boolean(activeCall);
+    els.fpMessage.disabled = false;
+
+    els.friendProfile.hidden = false;
+      
+    els.fpClose.onclick = () => {
+      els.friendProfile.hidden = true;
+      friendProfileCode = '';
+    };
+    els.friendProfile.onclick = (event) => {
+      if (event.target === els.friendProfile) {
+        els.friendProfile.hidden = true;
+        friendProfileCode = '';
+      }
+    };
+  }
+
+    let chatProfilePanelEls = null;
+
+  function setupChatProfilePanel() {
+    const chatPanel = document.querySelector('.chat-panel');
+    if (!chatPanel || document.getElementById('chatProfilePanel')) return;
+
+    const aside = document.createElement('aside');
+    aside.id = 'chatProfilePanel';
+    aside.className = 'chat-profile-panel';
+    aside.hidden = true;
+    aside.innerHTML = `
+      <div id="cpBanner" class="cp-banner"></div>
+      <div class="cp-body">
+        <span id="cpAvatar" class="avatar cp-avatar" title="Открыть профиль">?</span>
+        <button id="cpOpenProfile" class="cp-open-profile" type="button" title="Открыть профиль">
+          <strong id="cpName">Имя</strong>
+          <small id="cpCode">KM-XXXXXXXX</small>
+        </button>
+        <div id="cpStatus" class="cp-status">Не в сети</div>
+        <p id="cpDescription" class="cp-description">Нет описания.</p>
+        <button id="cpCall" class="cp-btn cp-btn-primary" type="button">Позвонить</button>
+      </div>
+    `;
+        chatPanel.append(aside);
+            initProfilePanelResize(aside);
+
+    chatProfilePanelEls = {
+      panel: aside,
+      banner: aside.querySelector('#cpBanner'),
+      avatar: aside.querySelector('#cpAvatar'),
+      openProfile: aside.querySelector('#cpOpenProfile'),
+      name: aside.querySelector('#cpName'),
+      code: aside.querySelector('#cpCode'),
+      status: aside.querySelector('#cpStatus'),
+      description: aside.querySelector('#cpDescription'),
+      call: aside.querySelector('#cpCall'),
+    };
+
+    chatProfilePanelEls.avatar.addEventListener('click', () => {
+      if (activeChatCode) openFriendProfile(activeChatCode);
+    });
+    chatProfilePanelEls.openProfile.addEventListener('click', () => {
+      if (activeChatCode) openFriendProfile(activeChatCode);
+    });
+    chatProfilePanelEls.call.addEventListener('click', () => {
+      const peer = getCallTarget();
+      if (peer) startCall(peer);
+    });
+
+  }
+
+   const CHAT_WIDTH_KEY = 'kakashke-chat-width';
+
+  function initProfilePanelResize(panel) {
+    if (!panel || panel.dataset.resizerReady) return;
+    panel.dataset.resizerReady = '1';
+
+    const chatPanel = panel.closest('.chat-panel');
+    if (!chatPanel) return;
+
+    const resizer = document.createElement('div');
+    resizer.className = 'chat-profile-resizer';
+    chatPanel.append(resizer);
+
+    let startX = 0;
+    let startChatWidth = 0;
+
+    const onMove = (event) => {
+      const dx = event.clientX - startX;
+      const next = Math.max(240, startChatWidth + dx);
+      chatPanel.style.setProperty('--chat-width', `${next}px`);
+      chatPanel.style.setProperty('grid-template-columns', `var(--chat-width) 260px`);
+    };
+
+    const onUp = () => {
+      resizer.classList.remove('dragging');
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      const current = parseInt(chatPanel.style.getPropertyValue('--chat-width'), 10);
+      if (Number.isFinite(current)) {
+        localStorage.setItem(CHAT_WIDTH_KEY, String(current));
+      }
+    };
+
+    resizer.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      startX = event.clientX;
+      startChatWidth = chatPanel.getBoundingClientRect().width - panel.getBoundingClientRect().width;
+      resizer.classList.add('dragging');
+      resizer.setPointerCapture?.(event.pointerId);
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+    });
+  }
+
+  function renderChatProfilePanel() {
+    if (!chatProfilePanelEls) return;
+    const { panel, banner, avatar, name, code, status, description, call } = chatProfilePanelEls;
+    const chatPanel = document.querySelector('.chat-panel');
+
+if (activeCall) {
+  panel.hidden = true;
+  chatPanel?.classList.remove('with-profile-panel');
+  chatPanel?.classList.add('call-active');
+  return;
+}
+
+chatPanel?.classList.remove('call-active');
+    const friend = friends.find((f) => f.code === activeChatCode);
+    if (!friend) {
+      panel.hidden = true;
+      document.querySelector('.chat-panel')?.classList.remove('with-profile-panel');
+      return;
+    }
+
+    const presence = onlineFriends.get(friend.code);
+    const displayName = presence?.name || friend.name || friend.code;
+    const blocked = isBlocked(friend.code);
+
+    name.textContent = displayName;
+    code.textContent = friend.code;
+    status.textContent = blocked
+      ? '🔒 Заблокирован'
+      : (presence ? (presence.activity || 'В сети') : 'Не в сети');
+    status.classList.toggle('online', Boolean(presence) && !blocked);
+    description.textContent = friend.description || presence?.description || 'Нет описания.';
+
+    setProfileAvatar(avatar, presence?.avatar || friend.avatar, displayName, presence?.frame || friend.frame);
+
+    const bannerStyle = friend.banner || presence?.banner || 'forest';
+    const bannerPhoto = friend.bannerPhoto || presence?.bannerPhoto || '';
+    banner.className = `cp-banner banner-${bannerStyle}`;
+    banner.style.backgroundImage = bannerPhoto
+      ? `linear-gradient(180deg, transparent 30%, #0f1310cc), url("${bannerPhoto}")`
+      : '';
+
+    call.disabled = !friend.userId || Boolean(activeCall);
+    panel.hidden = false;
+    document.querySelector('.chat-panel')?.classList.add('with-profile-panel');
+  }
+
+  function closeFriendProfile() {
+    els.friendProfile.hidden = true;
+    friendProfileCode = '';
+  }
+
   function playNotificationSound(kind) {
     const settingForSound = {
       newMessage: 'newMessages', currentChannel: 'currentChannel', incomingCall: 'incomingCall', streams: 'streams',
@@ -1444,6 +1900,61 @@ function showToast(message) {
 function playUiSound(kind) {
   playSound(kind);
 }
+
+  let dialToneContext = null;
+  let dialToneTimer = null;
+  let dialToneOscillator = null;
+  let dialToneGain = null;
+
+  function startDialTone() {
+    if (dialToneTimer) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    try {
+      if (!dialToneContext) dialToneContext = new AudioContextClass();
+      dialToneContext.resume().catch(() => {});
+
+      const beep = () => {
+        if (!dialToneContext) return;
+        const osc = dialToneContext.createOscillator();
+        const gain = dialToneContext.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 425;
+        gain.gain.value = 0;
+        osc.connect(gain).connect(dialToneContext.destination);
+
+        const now = dialToneContext.currentTime;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.08 * (outputVolume / 100), now + 0.04);
+        gain.gain.setValueAtTime(0.08 * (outputVolume / 100), now + 0.55);
+        gain.gain.linearRampToValueAtTime(0, now + 0.6);
+
+        osc.start(now);
+        osc.stop(now + 0.62);
+
+        dialToneOscillator = osc;
+        dialToneGain = gain;
+      };
+
+      beep();
+      dialToneTimer = setInterval(beep, 2000);
+    } catch (error) {
+      console.warn('[Dial] Не удалось запустить гудки:', error);
+    }
+  }
+
+  function stopDialTone() {
+    if (dialToneTimer) {
+      clearInterval(dialToneTimer);
+      dialToneTimer = null;
+    }
+    try {
+      dialToneOscillator?.stop();
+    } catch { /* already stopped */ }
+    dialToneOscillator = null;
+    dialToneGain = null;
+  }
 
 let notificationPreviewAudio = null;
 let notificationPreviewTimer = null;
@@ -1627,6 +2138,25 @@ async function previewNotificationSounds() {
     frame: els.profileFrameSelect.value || 'none'
   };
   localStorage.setItem(storage.profile, JSON.stringify(profile));
+    if (supabaseReady && supabaseUserId && window.supabase) {
+    window.supabase
+      .from('profiles')
+      .update({ display_name: name, avatar: profile.avatar || '', frame: profile.frame || 'none' })
+      .eq('user_id', supabaseUserId)
+      .then(() => {
+        friends.forEach((friend) => {
+          if (friend.userId) {
+            sendCloudSignal(friend.userId, {
+              kind: 'profile-update',
+              display_name: name,
+              avatar: profile.avatar || '',
+              frame: profile.frame || 'none'
+            }).catch(() => {});
+          }
+        });
+      })
+      .catch(() => {});
+  }
 
   // --- Аудио ---
   audioSettings = getAudioSettingsFromControls();
@@ -1707,7 +2237,9 @@ async function previewNotificationSounds() {
 
   async function startOutgoingCall(peer) {
   try {
-    activeCall.localStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
+    await initializeStartupMicrophone();
+    if (!startupMicStream) throw new Error('Микрофон недоступен');
+    activeCall.localStream = startupMicStream;
     syncMicState();
 
     activeCall.pc = createPeerConnection();
@@ -1740,9 +2272,11 @@ async function previewNotificationSounds() {
   async function ensureIncomingPeerConnection() {
     if (!activeCall) return null;
     if (!activeCall.localStream) {
-      activeCall.localStream = await navigator.mediaDevices.getUserMedia(getAudioConstraints());
-      syncMicState();
-    }
+  await initializeStartupMicrophone();
+  if (!startupMicStream) throw new Error('Микрофон недоступен');
+  activeCall.localStream = startupMicStream;
+  syncMicState();
+}
     if (!activeCall.pc) {
       activeCall.pc = createPeerConnection();
       activeCall.localStream.getTracks().forEach((track) => activeCall.pc.addTrack(track, activeCall.localStream));
@@ -1836,8 +2370,10 @@ async function previewNotificationSounds() {
       els.incomingCall.hidden = false;
       return;
     }
-    if (payload.kind === 'reject') {
+        if (payload.kind === 'reject') {
       if (activeCall?.id === payload.callId) {
+        
+        stopDialTone();
         endCall(false);
         showToast(payload.reason === 'busy' ? 'Участник сейчас занят' : 'Звонок отклонён');
       }
@@ -1854,10 +2390,12 @@ async function previewNotificationSounds() {
       }
       return;
     }
-    if (payload.kind === 'accept') {
+        if (payload.kind === 'accept') {
   if (activeCall?.id === payload.callId) {
     clearTimeout(activeCall.timer);
     activeCall.timer = null;
+    stopDialTone();
+        els.activeCallCard?.classList.remove('dialing');
 
     setCallStatus(`Подключение к ${activeCall.peerName}…`);
     await startOutgoingCall({ id: activeCall.peerId, name: activeCall.peerName });
@@ -1911,13 +2449,18 @@ async function previewNotificationSounds() {
     startedAt: null
   };
 
-  showCallBar(`Звоним ${peer.name}…`);
-  activeCall.timer = setTimeout(() => {
-  if (activeCall?.id !== callId) return;
+    chatProfilePanelEls?.panel && (chatProfilePanelEls.panel.hidden = true);
+document.querySelector('.chat-panel')?.classList.remove('with-profile-panel');
 
-  showToast('Собеседник не ответил');
-endCall(true);
-}, 40000);
+showCallBar(`Звоним ${peer.name}…`);
+  startDialTone();
+    els.activeCallCard?.classList.add('dialing');
+  activeCall.timer = setTimeout(() => {
+    if (activeCall?.id !== callId) return;
+    stopDialTone();
+    showToast('Собеседник не ответил');
+    endCall(true);
+  }, 40000);
   signal(peer.id, { kind: 'invite', callId });
 }
 
@@ -1956,8 +2499,6 @@ endCall(true);
     setProfileAvatar(els.callMyAvatar, profile.avatar, name, profile.frame);
     setProfileAvatar(els.callPeerAvatar, info.avatar, info.name, info.frame);
     els.callPeerName.textContent = info.name;
-    setProfileAvatar(els.sidebarCallAvatar, info.avatar, info.name, info.frame);
-    els.sidebarCallName.textContent = info.name;
     updateCallMuteUi();
   }
 
@@ -1982,7 +2523,6 @@ endCall(true);
         speakLevel = Math.sqrt(energy / samples.length);
         const speaking = speakLevel > 8 && micOverride && !deafened;
         els.callMyAvatar.classList.toggle('speaking', speaking);
-        els.sidebarCallAvatar.classList.toggle('speaking', speaking);
         voiceFrame = requestAnimationFrame(loop);
       };
       loop();
@@ -1999,7 +2539,6 @@ endCall(true);
     if (voiceContext) voiceContext.close().catch(() => {});
     voiceContext = null;
     els.callMyAvatar?.classList.remove('speaking');
-    els.sidebarCallAvatar?.classList.remove('speaking');
   }
 
   function startQualityMonitor() {
@@ -2036,14 +2575,11 @@ endCall(true);
     if (!els.callCardMic) return;
     const micMuted = !micOverride;
     els.callCardMic.classList.toggle('muted', micMuted);
-    els.sidebarCallMic.classList.toggle('muted', micMuted);
     els.callCardDeafen.classList.toggle('muted', deafened);
-    els.sidebarCallDeafen.classList.toggle('muted', deafened);
   }
 
   function showCallBar(status) {
     els.activeCallCard.hidden = false;
-    els.sidebarCallPanel.hidden = false;
     renderActiveCallUi();
     setCallStatus(status);
     els.callTimer.textContent = '00:00';
@@ -2053,7 +2589,6 @@ endCall(true);
 
     function setCallStatus(status) {
     els.callStatus.textContent = status;
-    if (els.sidebarCallStatus) els.sidebarCallStatus.textContent = status;
     syncCallWindow();
   }
 
@@ -2085,7 +2620,9 @@ endCall(true);
   clearTimeout(call.timer);
   clearInterval(call.timer);
 }
-    if (call?.localStream) call.localStream.getTracks().forEach((track) => track.stop());
+    if (call?.localStream && call.localStream !== startupMicStream) {
+      call.localStream.getTracks().forEach((track) => track.stop());
+    }
     if (call?.dataChannel) {
   try {
     call.dataChannel.close();
@@ -2098,16 +2635,17 @@ endCall(true);
       call.pc.ontrack = null;
       try { call.pc.close(); } catch { /* already closed */ }
     }
-            stopVoiceAnalyser();
+                stopDialTone();
+    stopVoiceAnalyser();
     stopQualityMonitor();
     activeCall = null;
     pushToTalkPressed = false;
-    micOverride = false;
+    micOverride = true;
     deafened = false;
     els.remoteAudio.srcObject = null;
     els.callBar.hidden = true;
     els.activeCallCard.hidden = true;
-    els.sidebarCallPanel.hidden = true;
+        els.activeCallCard?.classList.remove('dialing');
     window.ryadomDesktop?.sendCallState?.({ active: false });
     els.muteButton.classList.remove('muted');
     els.muteButton.title = 'Включить постоянный микрофон';
@@ -2261,27 +2799,26 @@ endCall(true);
 
     if (profileError) throw profileError;
 
-    if (existingProfile) {
+        if (existingProfile) {
       const cloudCode = normalizeFriendCode(existingProfile.friend_code);
-
-      if (!cloudCode) {
-        throw new Error('В облачном профиле неправильный код друга');
-      }
-
+      if (!cloudCode) throw new Error('В облачном профиле неправильный код друга');
       if (cloudCode !== myFriendCode) {
-        throw new Error(
-          'Код друга в облаке отличается от локального. Нужна синхронизация.'
-        );
+        throw new Error('Код друга в облаке отличается от локального. Нужна синхронизация.');
       }
+      await client
+        .from('profiles')
+        .update({ display_name: name, avatar: profile.avatar || '', frame: profile.frame || 'none' })
+        .eq('user_id', supabaseUserId);
     } else {
       const { error: insertError } = await client
         .from('profiles')
         .insert({
           user_id: supabaseUserId,
           friend_code: myFriendCode,
-          display_name: name
+          display_name: name,
+          avatar: profile.avatar || '',
+          frame: profile.frame || 'none'
         });
-
       if (insertError) throw insertError;
     }
 
@@ -2363,16 +2900,16 @@ async function loadCloudFriends() {
     return;
   }
 
-  for (const friend of data || []) {
+    for (const friend of data || []) {
     const code = normalizeFriendCode(friend.friend_code);
-
     if (!code || code === myFriendCode) continue;
-
     addFriend({
-  code,
-  userId: friend.user_id,
-  name: friend.display_name || code
-});
+      code,
+      userId: friend.user_id,
+      name: friend.display_name || code,
+      avatar: friend.avatar || '',
+      frame: friend.frame || 'none'
+    });
   }
 
   renderFriendList();
@@ -2607,21 +3144,23 @@ function setupChatDataChannel(peer, channel) {
     console.error('[P2P] Ошибка канала чата:', error);
   };
 
-    channel.onmessage = (event) => {
-    try {
-      const packet = JSON.parse(event.data);
+     channel.onmessage = (event) => {
+      try {
+        const packet = JSON.parse(event.data);
 
-      if (packet.type === 'directMessage') {
-        receiveDirectMessage(packet);
-      } else if (packet.type === 'editMessage') {
-        receiveEditMessage(packet, peer.code);
-      } else if (packet.type === 'deleteMessage') {
-        receiveDeleteMessage(packet, peer.code);
+        if (packet.type === 'directMessage') {
+          receiveDirectMessage(packet);
+        } else if (packet.type === 'editMessage') {
+          receiveEditMessage(packet, peer.code);
+        } else if (packet.type === 'deleteMessage') {
+          receiveDeleteMessage(packet, peer.code);
+        } else if (packet.type === 'reaction') {
+          receiveReaction(packet, peer.code);
+        }
+      } catch (error) {
+        console.error('[P2P] Ошибка обработки сообщения:', error);
       }
-    } catch (error) {
-      console.error('[P2P] Ошибка обработки сообщения:', error);
-    }
-  };
+    };
 }
 
 
@@ -2657,6 +3196,19 @@ if (payload.callSignal) {
   });
   return;
 }
+
+    if (payload.kind === 'profile-update') {
+      const friend = friends.find((f) => f.userId === signalRow.sender_id);
+      if (friend) {
+        friend.avatar = payload.avatar || '';
+        friend.frame = payload.frame || 'none';
+        if (payload.display_name) friend.name = payload.display_name;
+        saveFriends();
+        renderFriendList();
+        updateChatHeader();
+      }
+      return;
+    }
 
     let peer = chatPeers.get(friend.code);
 
@@ -2707,6 +3259,7 @@ if (payload.callSignal) {
   }
 }
  function init() {
+  setupChatProfilePanel();
   initializeSupabase()
     .then(async () => {
   subscribeFriendRequests();
@@ -2731,6 +3284,11 @@ if (payload.callSignal) {
     pollCurrentGame();
 
     applyTheme(theme);
+    applyUiScale(localStorage.getItem(storage.uiScale) || 100);
+
+    els.uiScaleRange.addEventListener('input', (event) => {
+      applyUiScale(event.target.value);
+    });
     els.profileButton.addEventListener('click', () => openSettings('profile'));
     els.copyFriendCodeButton.addEventListener('click', copyMyFriendCode);
     els.sendFriendRequestButton.addEventListener('click', sendFriendRequest);
@@ -2789,9 +3347,6 @@ if (payload.callSignal) {
     els.callCardMic.addEventListener('click', toggleMute);
     els.callCardDeafen.addEventListener('click', toggleDeafen);
     els.callCardHangup.addEventListener('click', () => endCall(true));
-    els.sidebarCallMic.addEventListener('click', toggleMute);
-    els.sidebarCallDeafen.addEventListener('click', toggleDeafen);
-    els.sidebarCallHangup.addEventListener('click', () => endCall(true));
     els.acceptCall.addEventListener('click', acceptIncoming);
 window.ryadomDesktop?.onCallAction?.((action) => {
   if (action === 'mute') toggleMute();
@@ -2905,15 +3460,18 @@ if (action === 'decline') declineIncoming();
     els.settingsOverlay.addEventListener('click', (event) => {
       if (event.target === els.settingsOverlay) closeSettings();
     });
-    window.addEventListener('keydown', (event) => {
+        window.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
-      if (!els.quickAudioPanel.hidden) els.quickAudioPanel.hidden = true;
+      if (!els.friendProfile.hidden) closeFriendProfile();
+      else if (!els.quickAudioPanel.hidden) els.quickAudioPanel.hidden = true;
       else if (!els.settingsOverlay.hidden) closeSettings();
     });
     navigator.mediaDevices?.addEventListener?.('devicechange', () => refreshAudioDevices(false));
     applyAudioOutput();
-    syncMicState();
-    window.ryadomDesktop?.onToggleMicrophone?.(toggleMute);setupUpdaterUi();
+syncMicState();
+initializeStartupMicrophone();
+window.ryadomDesktop?.onToggleMicrophone?.(toggleMute);
+setupUpdaterUi();
     if (!isDesktop) document.querySelector('.mic-shortcut')?.setAttribute('hidden', '');
 
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
